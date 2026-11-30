@@ -9,15 +9,50 @@ import LandingPage from './pages/LandingPage.jsx';
 import CustomerDashboard from './customer/CustomerDashboard.jsx';
 import AdminDashboard from './admin/AdminDashboard.jsx';
 
+function resolveViewFromLocation() {
+  const path = window.location.pathname.replace(/\/+$/, '') || '/';
+  const hash = window.location.hash;
+  if (path === '/admin' || hash === '#/admin') return 'admin';
+  if (path === '/dashboard' || path === '/customer' || hash === '#/dashboard') return 'customer';
+  return 'home';
+}
+
+function viewToPath(nextView) {
+  if (nextView === 'admin') return '/admin';
+  if (nextView === 'customer') return '/dashboard';
+  return '/';
+}
+
 function AppShell() {
-  const { user, verifyEmail } = useAuth();
-  const [view, setView] = useState('home'); // home | customer | admin
+  const { user, loading, verifyEmail } = useAuth();
+  const [view, setViewState] = useState(resolveViewFromLocation); // home | customer | admin
   const [packages, setPackages] = useState([]);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState('login');
   const [bookingOpen, setBookingOpen] = useState(false);
   const [bookingPreset, setBookingPreset] = useState(null);
   const [bannerNotice, setBannerNotice] = useState('');
+
+  function setView(nextView) {
+    setViewState(nextView);
+    const targetPath = viewToPath(nextView);
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({}, '', targetPath);
+    }
+  }
+
+  useEffect(() => {
+    const onPopState = () => setViewState(resolveViewFromLocation());
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useEffect(() => {
+    if (!loading && (view === 'admin' || view === 'customer') && !user) {
+      setAuthMode('login');
+      setAuthOpen(true);
+    }
+  }, [loading, view, user]);
 
   useEffect(() => {
     apiRequest('/api/catalog/packages')
@@ -63,6 +98,22 @@ function AppShell() {
       {bannerNotice && (
         <div className="container-max" style={{ marginTop: '0.85rem' }}>
           <div className="alert-success">{bannerNotice}</div>
+        </div>
+      )}
+
+      {view === 'admin' && !loading && !user && (
+        <div className="container-max" style={{ marginTop: '1rem' }}>
+          <div className="alert-info">
+            Sign in with your <strong>Admin account</strong> to access the One Piece Agency Admin Portal.
+          </div>
+        </div>
+      )}
+
+      {view === 'admin' && user && user.role !== 'admin' && (
+        <div className="container-max" style={{ marginTop: '1rem' }}>
+          <div className="alert-error">
+            Admin access required. Redirected to your Customer Dashboard.
+          </div>
         </div>
       )}
 
