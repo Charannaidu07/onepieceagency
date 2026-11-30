@@ -4,3 +4,11 @@ dist
 *.local
 .env
 .env.*
+!.env.example
+__pycache__/
+*.py[cod]
+.venv/
+backend/uploads/*
+!backend/uploads/.gitkeep
+*.db
+*.sqlite3
