@@ -32,6 +32,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
         env:
+          VITE_API_BASE_URL: "https://onepiece-api-6y0x.onrender.com"
           VITE_GOOGLE_CLIENT_ID: "46280227712-14pcaqgdj26jtnkevqh8kngpilqfkgm3.apps.googleusercontent.com"
           VITE_RAZORPAY_KEY_ID: "rzp_test_U7YM1gGazAxu8N"
           VITE_AGENCY_WHATSAPP_NUMBER: "919581397831"
