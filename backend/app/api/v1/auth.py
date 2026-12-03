@@ -62,7 +62,7 @@ def _issue_session_cookies(response: Response, db: Session, user: User, request:
         value=raw_refresh,
         httponly=True,
         secure=settings.COOKIE_SECURE,
-        samesite="lax",
+        samesite=settings.COOKIE_SAMESITE,
         max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400,
         path="/api/v1/auth",
     )
@@ -71,7 +71,7 @@ def _issue_session_cookies(response: Response, db: Session, user: User, request:
         value=csrf_token,
         httponly=False,
         secure=settings.COOKIE_SECURE,
-        samesite="lax",
+        samesite=settings.COOKIE_SAMESITE,
         max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400,
         path="/",
     )

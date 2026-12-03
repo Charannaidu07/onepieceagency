@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 14
     COOKIE_SECURE: bool = False
+    COOKIE_SAMESITE: str = "lax"  # lax | none | strict
 
     ADMIN_EMAIL: str = "admin@onepieceagency.in"
     ADMIN_PASSWORD: str = "ChangeMeAdmin123!"
@@ -72,6 +73,11 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_safety(self) -> "Settings":
+        if self.DATABASE_URL.startswith("postgres://"):
+            self.DATABASE_URL = self.DATABASE_URL.replace("postgres://", "postgresql+psycopg://", 1)
+        elif self.DATABASE_URL.startswith("postgresql://"):
+            self.DATABASE_URL = self.DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1)
+
         if self.APP_ENV == "production":
             if "change-in-production" in self.SECRET_KEY or len(self.SECRET_KEY) < 32:
                 raise ValueError("Production requires a strong SECRET_KEY (>= 32 chars).")
