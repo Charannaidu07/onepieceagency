@@ -24,12 +24,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - uses: actions/configure-pages@v5
       - run: npm ci
+      - run: npm run typecheck
       - run: npm run build
+        env:
+          VITE_GOOGLE_CLIENT_ID: "46280227712-14pcaqgdj26jtnkevqh8kngpilqfkgm3.apps.googleusercontent.com"
+          VITE_RAZORPAY_KEY_ID: "rzp_test_U7YM1gGazAxu8N"
+          VITE_AGENCY_WHATSAPP_NUMBER: "919581397831"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: frontend/dist

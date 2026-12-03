@@ -1,77 +1,105 @@
-# One Piece Agency — Complete Booking & Management Platform
+# One Piece Agency — Full-Stack Production Platform
 
-**Run Last Win First** • **Luxury • Modern • Trusted**  
-Kurnool, Andhra Pradesh — Pin `518001` • `https://onepieceagency.in`
+**Tagline:** RUN LAST WIN FIRST  
+**Location:** Kurnool, Andhra Pradesh, India — PIN `518001`  
+**Proprietors:** Bommana Praveen Kumar Reddy (`+91 9581397831`) & Paladi Yugandhar (`+91 7337475787`)
 
-## Project Structure
+## Directory Structure
 
 ```text
 one-piece-agency/
 ├── frontend/
-│   ├── public/               # CNAME, robots.txt, sitemap.xml, favicon.svg
+│   ├── public/                     # CNAME, favicon.svg, robots.txt, sitemap.xml
 │   ├── src/
-│   │   ├── components/       # Navbar, AuthModal, BookingModal, ReceiptModal, CompassEmblem
-│   │   ├── pages/            # Public LandingPage & Packages catalog
-│   │   ├── customer/         # CustomerDashboard (Bookings, Payments, Receipts, Profile)
-│   │   ├── admin/            # AdminDashboard (11 modules + Approvals + Manual Alerts)
-│   │   ├── services/         # REST API client & Razorpay Checkout helper
-│   │   ├── context/          # AuthContext (JWT, Google OAuth, OTP Verification)
-│   │   └── data/             # Agency branding & core services
-│   └── package.json
+│   │   ├── components/             # CompassEmblem, DynamicBookingForm, FloatingWhatsApp
+│   │   ├── contexts/               # AuthContext (JWT + cookie refresh + Google OAuth)
+│   │   ├── features/
+│   │   │   ├── admin/              # AdminPanelPage (/admin)
+│   │   │   └── customer/           # CustomerDashboardPages, Checkout, Payment Success/Failure
+│   │   ├── layouts/                # MainLayout (responsive nav, mobile drawer, footer)
+│   │   ├── pages/                  # HomePage, ServicesCatalogPage, AuthPages, InfoPages
+│   │   ├── routes/                 # AppRoutes (all public, customer, and /admin routes)
+│   │   ├── services/               # http.ts (Axios + refresh interceptor), razorpay.ts
+│   │   ├── types/                  # TypeScript interfaces
+│   │   └── utils/                  # formatPaiseToINR, formatIST, getCookie
+│   ├── tests/                      # Playwright E2E tests (e2e.spec.ts)
+│   ├── package.json
+│   ├── playwright.config.ts
+│   ├── tsconfig.json
+│   ├── vite.config.ts
+│   └── .env.example
 ├── backend/
+│   ├── alembic/                    # Alembic config & initial schema migration
 │   ├── app/
-│   │   ├── routers/          # auth, catalog, bookings, payments, admin
-│   │   ├── models/           # SQLAlchemy PostgreSQL models
-│   │   ├── schemas/          # Pydantic request/response schemas
-│   │   ├── services/         # Booking workflow & payment rules, seed data
-│   │   ├── payments/         # Razorpay order creation, HMAC verification, webhooks, refunds
-│   │   ├── notifications/    # WhatsApp Business Cloud API & Email (Resend / SMTP)
-│   │   ├── auth/             # JWT, bcrypt, Google ID token verification
+│   │   ├── api/v1/                 # auth, catalog, users, bookings, payments, webhooks, admin
+│   │   ├── core/                   # config, structured JSON logging, Argon2/JWT security, rate limiter
+│   │   ├── db/                     # SQLAlchemy 2 session/base, seed.py (11 categories A-K)
+│   │   ├── integrations/           # razorpay, whatsapp, email, google, storage (local + S3)
+│   │   ├── models/                 # Normalized PostgreSQL models (integer paise, UTC timestamps)
+│   │   ├── schemas/                # Pydantic v2 schemas
+│   │   ├── services/               # booking_engine.py, ticket_provider.py
+│   │   ├── tasks/                  # Celery app & idempotent notification/reminder workers
+│   │   ├── templates/pdf/          # ReportLab PDF generators (Invoices & Quotations)
+│   │   ├── cli.py                  # `create-admin` and `seed` CLI commands
 │   │   └── main.py
-│   ├── tests/
+│   ├── tests/                      # Pytest suite (`test_v1_platform.py`)
+│   ├── alembic.ini
 │   ├── Dockerfile
-│   ├── .env.example
-│   └── requirements.txt
-└── docker-compose.yml
+│   ├── requirements.txt
+│   └── .env.example
+├── infrastructure/
+│   ├── nginx/onepiece.conf         # HTTPS Nginx reverse proxy config
+│   ├── scripts/                    # backup_db.sh, restore_db.sh, deploy.sh, validate_env.py
+│   └── backups/
+├── .github/workflows/              # ci.yml & deploy.yml
+├── docker-compose.yml              # Local stack (PostgreSQL 16 + Redis 7 + FastAPI + Celery)
+├── docker-compose.prod.yml         # Production VPS stack
+├── API_SETUP.md                    # External API & credential guide
+├── DEPLOYMENT.md                   # VPS & Let's Encrypt deployment guide
+├── SECURITY.md                     # Security architecture
+├── PROJECT_PROGRESS.md             # Phase-by-phase verified status
+└── TASKS.md                        # Implementation checklist
 ```
 
-## Booking & Payment Workflows
+## Exact Local Execution Commands
 
-| Service | Booking Type | Payment Rule |
-|---|---|---|
-| Tickets | Booking form | Full amount |
-| Tours | Package | Full payment |
-| Tours | Customized | Advance payment after agency accepts & customer confirms |
-| Events | Package | Full payment |
-| Events | Customized | Full payment after both parties accept |
-| Logistics | Booking form | Full payment |
-
-## Quick Start
-
-### 1. Backend + PostgreSQL (Docker Compose)
+### Option A: Docker Compose (PostgreSQL 16 + Redis 7 + FastAPI + Celery)
 ```bash
 cp backend/.env.example backend/.env
-# Fill in RAZORPAY_*, WHATSAPP_*, SMTP/RESEND_*, GOOGLE_CLIENT_ID, and JWT_SECRET_KEY
-docker compose up --build
+# Edit backend/.env with a strong 32+ char SECRET_KEY and API credentials
+docker compose up --build -d
+docker compose exec backend alembic upgrade head
+docker compose exec backend python -m app.cli seed
+docker compose exec backend python -m app.cli create-admin
 ```
-Or run FastAPI locally with Python 3.12:
+
+### Option B: Local Python + Vite Development
+1. **Backend**:
 ```bash
 cd backend
 python -m venv .venv
-.venv\Scripts\activate
+.venv\Scripts\activate      # Windows (or `source .venv/bin/activate` on Linux/macOS)
 pip install -r requirements.txt
+alembic upgrade head
+python -m app.cli seed
+python -m app.cli create-admin
 uvicorn app.main:app --reload --port 8000
 ```
-
-### 2. Frontend (React + Vite)
+2. **Frontend**:
 ```bash
 cd frontend
 cp .env.example .env
 npm install
 npm run dev
 ```
-Production build (`frontend/dist`) is automatically deployed to `https://onepieceagency.in` via `.github/workflows/deploy.yml`.
 
-## Proprietors
-- **Bommana Praveen Kumar Reddy** — `+91 9581397831`
-- **Paladi Yugandhar** — `+91 7337475787`
+## Database Migration & Admin Bootstrap Commands
+- Generate migration: `cd backend && alembic revision --autogenerate -m "<message>"`
+- Apply migrations: `cd backend && alembic upgrade head`
+- Rollback one revision: `cd backend && alembic downgrade -1`
+- Bootstrap/reset admin from `ADMIN_EMAIL` & `ADMIN_PASSWORD`: `cd backend && python -m app.cli create-admin`
+
+## Automated Tests
+- Backend Pytest: `cd backend && pytest tests/test_v1_platform.py -v`
+- Frontend TypeScript + Build: `cd frontend && npm run typecheck && npm run build`
+- Playwright E2E (with backend on `:8000` and frontend on `:5173`): `cd frontend && npx playwright test`
