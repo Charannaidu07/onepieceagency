@@ -8,14 +8,14 @@ import { useAuth } from '../contexts/AuthContext';
 import { http } from '../services/http';
 
 const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(6),
+  email: z.string().email('Enter a valid email address'),
+  password: z.string().min(1, 'Password is required'),
 });
 
 const registerSchema = z.object({
-  name: z.string().min(2),
-  phone: z.string().min(8),
-  email: z.string().email(),
+  name: z.string().min(2, 'Name must be at least 2 characters'),
+  phone: z.string().min(8, 'Enter a valid phone number'),
+  email: z.string().email('Enter a valid email address'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
   whatsapp_opt_in: z.boolean().default(true),
 });
@@ -24,35 +24,57 @@ export function LoginPage() {
   const { login, googleLogin, publicConfig } = useAuth();
   const navigate = useNavigate();
   const googleRef = useRef<HTMLDivElement>(null);
-  const { register, handleSubmit, formState: { isSubmitting } } = useForm<z.infer<typeof loginSchema>>({
+  const [loginError, setLoginError] = useState('');
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<z.infer<typeof loginSchema>>({
     resolver: zodResolver(loginSchema),
   });
 
   useEffect(() => {
-    const g = (window as unknown as { google?: { accounts?: { id?: { initialize: (o: unknown) => void; renderButton: (el: HTMLElement, o: unknown) => void } } } }).google;
-    if (!publicConfig.google_client_id || !g?.accounts?.id || !googleRef.current) return;
-    g.accounts.id.initialize({
-      client_id: publicConfig.google_client_id,
-      callback: async (resp: { credential: string }) => {
-        try {
-          const u = await googleLogin(resp.credential);
-          toast.success(`Welcome ${u.name}`);
-          navigate(u.role === 'admin' ? '/admin' : '/dashboard');
-        } catch (err) {
-          toast.error(err instanceof Error ? err.message : 'Google sign-in failed');
-        }
-      },
-    });
-    g.accounts.id.renderButton(googleRef.current, { theme: 'filled_black', size: 'large', shape: 'pill', width: 320 });
+    if (!publicConfig.google_client_id || !googleRef.current) return;
+
+    const tryRenderGoogle = () => {
+      const g = (window as unknown as { google?: { accounts?: { id?: { initialize: (o: unknown) => void; renderButton: (el: HTMLElement, o: unknown) => void } } } }).google;
+      if (!g?.accounts?.id || !googleRef.current) return false;
+      g.accounts.id.initialize({
+        client_id: publicConfig.google_client_id,
+        callback: async (resp: { credential: string }) => {
+          try {
+            const u = await googleLogin(resp.credential);
+            toast.success(`Welcome ${u.name}`);
+            navigate(u.role === 'admin' ? '/admin' : '/dashboard');
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : 'Google sign-in failed';
+            setLoginError(msg);
+            toast.error(msg);
+          }
+        },
+      });
+      googleRef.current.innerHTML = '';
+      g.accounts.id.renderButton(googleRef.current, { theme: 'filled_black', size: 'large', shape: 'pill', width: 320 });
+      return true;
+    };
+
+    if (tryRenderGoogle()) return;
+    let attempts = 0;
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      if (tryRenderGoogle() || attempts >= 20) {
+        window.clearInterval(timer);
+      }
+    }, 250);
+    return () => window.clearInterval(timer);
   }, [publicConfig.google_client_id]);
 
   async function onSubmit(values: z.infer<typeof loginSchema>) {
+    setLoginError('');
     try {
       const u = await login(values.email, values.password);
       toast.success(`Signed in as ${u.name}`);
       navigate(u.role === 'admin' ? '/admin' : '/dashboard');
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Login failed');
+      const msg = err instanceof Error ? err.message : 'Login failed';
+      setLoginError(msg);
+      toast.error(msg);
     }
   }
 
@@ -60,9 +82,20 @@ export function LoginPage() {
     <main className="mx-auto max-w-md px-4 py-14">
       <div className="gold-card rounded-2xl p-6">
         <h1 className="font-display text-2xl font-bold text-[#F2D58A]">Sign In</h1>
+        {loginError && (
+          <div className="mt-3 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+            {loginError}
+          </div>
+        )}
         <form onSubmit={handleSubmit(onSubmit)} className="mt-5 space-y-4">
-          <input {...register('email')} type="email" placeholder="Email address" className="input-dark" />
-          <input {...register('password')} type="password" placeholder="Password" className="input-dark" />
+          <div>
+            <input {...register('email')} type="email" placeholder="Email address" className="input-dark" />
+            {errors.email && <p className="mt-1 text-xs text-red-400">{errors.email.message}</p>}
+          </div>
+          <div>
+            <input {...register('password')} type="password" placeholder="Password" className="input-dark" />
+            {errors.password && <p className="mt-1 text-xs text-red-400">{errors.password.message}</p>}
+          </div>
           <button type="submit" disabled={isSubmitting} className="btn-gold w-full py-2.5 text-sm">
             {isSubmitting ? 'Signing in...' : 'Sign In'}
           </button>
