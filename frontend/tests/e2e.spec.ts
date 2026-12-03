@@ -36,7 +36,7 @@ test.describe('One Piece Agency End-to-End Platform', () => {
     await page.goto('/login');
     await page.getByPlaceholder('Email address').fill('admin@onepieceagency.in');
     await page.getByPlaceholder('Password').fill('ChangeMeAdmin123!');
-    await page.getByRole('button', { name: 'Sign In' }).click();
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click();
     await expect(page).toHaveURL(/\/admin/);
     await expect(page.getByText('Total Bookings')).toBeVisible();
     await expect(page.getByText('Gross Collections')).toBeVisible();
