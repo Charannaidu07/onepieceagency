@@ -316,6 +316,9 @@ class SettingIn(BaseModel):
 
 class MessagingConfigIn(BaseModel):
     dry_run: bool = False
+    email_webhook_url: str = ""
+    email_webhook_secret: str = ""
+    brevo_api_key: str = ""
     smtp_host: str = "smtp.gmail.com"
     smtp_port: int = 587
     smtp_user: str = "onepieceagency95@gmail.com"

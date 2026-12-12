@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     WHATSAPP_AGENCY_RECIPIENTS: str = "919581397831,917337475787"
 
     RESEND_API_KEY: str = ""
+    BREVO_API_KEY: str = ""
+    EMAIL_WEBHOOK_URL: str = ""
+    EMAIL_WEBHOOK_SECRET: str = ""
     EMAIL_FROM: str = "One Piece Agency <onepieceagency95@gmail.com>"
     AGENCY_EMAIL_RECIPIENTS: str = "onepieceagency95@gmail.com"
     SMTP_HOST: str = ""

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { CheckCircle2, AlertTriangle, Mail, RefreshCw, Send, Settings2 } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, Mail, RefreshCw, Send, Settings2, Copy } from 'lucide-react';
 import { http } from '../../services/http';
 
 export interface NotificationRow {
@@ -21,7 +21,10 @@ export interface NotificationRow {
 
 interface MessagingConfig {
   dry_run: boolean;
-  email_provider: 'resend' | 'smtp' | 'unconfigured';
+  email_provider: 'apps_script' | 'resend' | 'brevo' | 'smtp' | 'unconfigured';
+  email_webhook_url: string;
+  email_webhook_secret_set: boolean;
+  brevo_api_key_set: boolean;
   smtp_host: string;
   smtp_port: number;
   smtp_user: string;
@@ -34,6 +37,16 @@ interface MessagingConfig {
   whatsapp_phone_number_id: string;
   whatsapp_agency_recipients: string;
 }
+
+const APPS_SCRIPT_CODE = `function doPost(e) {
+  var data = JSON.parse(e.postData.contents);
+  GmailApp.sendEmail(data.to, data.subject, data.text, {
+    htmlBody: data.html,
+    name: "One Piece Agency"
+  });
+  return ContentService.createTextOutput(JSON.stringify({ ok: true }))
+    .setMimeType(ContentService.MimeType.JSON);
+}`;
 
 function statusPillClass(status: string): string {
   if (status === 'SENT' || status === 'DELIVERED' || status === 'READ') {
@@ -62,6 +75,9 @@ export default function AdminNotificationsPanel({
 
   const [cfgForm, setCfgForm] = useState({
     dry_run: false,
+    email_webhook_url: '',
+    email_webhook_secret: '',
+    brevo_api_key: '',
     smtp_host: 'smtp.gmail.com',
     smtp_port: 587,
     smtp_user: 'onepieceagency95@gmail.com',
@@ -90,6 +106,7 @@ export default function AdminNotificationsPanel({
     setCfgForm((prev) => ({
       ...prev,
       dry_run: config.dry_run,
+      email_webhook_url: config.email_webhook_url || '',
       smtp_host: config.smtp_host || 'smtp.gmail.com',
       smtp_port: config.smtp_port || 587,
       smtp_user: config.smtp_user || 'onepieceagency95@gmail.com',
@@ -107,7 +124,14 @@ export default function AdminNotificationsPanel({
     try {
       await http.put('/admin/notifications/config', cfgForm);
       toast.success('Mail & WhatsApp settings saved!');
-      setCfgForm((prev) => ({ ...prev, smtp_password: '', resend_api_key: '', whatsapp_access_token: '' }));
+      setCfgForm((prev) => ({
+        ...prev,
+        smtp_password: '',
+        resend_api_key: '',
+        brevo_api_key: '',
+        email_webhook_secret: '',
+        whatsapp_access_token: '',
+      }));
       refetchConfig();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to save messaging settings');
@@ -166,7 +190,10 @@ export default function AdminNotificationsPanel({
     }
   }
 
-  const emailReady = Boolean(config && !config.dry_run && config.email_provider !== 'unconfigured');
+  const providerLabel = config?.email_provider === 'apps_script'
+    ? 'HTTPS Gmail Relay'
+    : config?.email_provider?.toUpperCase() || 'UNCONFIGURED';
+  const isHttpsReady = Boolean(config && !config.dry_run && ['apps_script', 'resend', 'brevo'].includes(config.email_provider));
 
   return (
     <div className="space-y-5">
@@ -179,61 +206,101 @@ export default function AdminNotificationsPanel({
               <h2 className="font-display text-lg font-bold text-[#F3DA8B]">Mail &amp; WhatsApp Setup ({cfgForm.smtp_user})</h2>
             </div>
             <p className="mt-1 text-[#9CA3AF]">
-              For Gmail (`onepieceagency95@gmail.com`), turn on Google 2-Step Verification and create a 16-character App Password, then paste it below and click Save + Send Test Email.
+              Render Free Tier blocks SMTP ports 587/465 (<code className="text-red-300">[Errno 101]</code>). Use <strong className="text-white">Gmail Apps Script Relay (HTTPS, 100% Free)</strong>, <strong className="text-white">Brevo API</strong>, or <strong className="text-white">Resend API</strong> below so emails send over port 443.
             </p>
           </div>
           <div className="flex items-center gap-2">
-            {emailReady ? (
+            {isHttpsReady ? (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 font-semibold text-emerald-300">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Email Live ({config?.email_provider.toUpperCase()})
+                <CheckCircle2 className="h-3.5 w-3.5" /> Email Live ({providerLabel})
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/15 px-3 py-1 font-semibold text-amber-300">
-                <AlertTriangle className="h-3.5 w-3.5" /> {config?.dry_run ? 'Dry-Run Mode Active' : 'Needs App Password / Key'}
+                <AlertTriangle className="h-3.5 w-3.5" /> {config?.dry_run ? 'Dry-Run Mode' : `Active: ${providerLabel} — Add HTTPS Relay`}
               </span>
             )}
           </div>
         </div>
 
+        {/* Free 2-Minute Gmail Apps Script Setup */}
+        <div className="rounded-xl border border-[#D4AF37]/30 bg-[#070E18] p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-semibold text-[#F3DA8B]">Recommended (Free): Send directly from {cfgForm.smtp_user} via Google Apps Script</div>
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard.writeText(APPS_SCRIPT_CODE);
+                toast.success('Apps Script code copied!');
+              }}
+              className="btn-outline-gold inline-flex items-center gap-1 px-3 py-1 text-[11px]"
+            >
+              <Copy className="h-3 w-3" /> Copy Script Code
+            </button>
+          </div>
+          <details className="text-[#9CA3AF]">
+            <summary className="cursor-pointer font-medium text-white hover:text-[#F3DA8B]">
+              Show 3-step setup guide (takes 2 minutes, no card needed)
+            </summary>
+            <ol className="mt-2 list-decimal space-y-1 pl-4">
+              <li>Open <a href="https://script.google.com" target="_blank" rel="noreferrer" className="text-[#F3DA8B] underline">script.google.com</a> signed in as <strong>onepieceagency95@gmail.com</strong> → Click <strong>New project</strong>.</li>
+              <li>Paste the copied code → Click <strong>Deploy → New deployment → Type: Web app</strong> → Set <em>Execute as: Me</em> and <em>Who has access: Anyone</em> → Authorize Gmail.</li>
+              <li>Copy the <strong>Web app URL</strong> (<code className="text-white">https://script.google.com/macros/s/.../exec</code>), paste it below, click <strong>Save Settings</strong>, then <strong>Send Test Email</strong>!</li>
+            </ol>
+          </details>
+          <div>
+            <label className="mb-1 block text-[#F3DA8B]">Google Apps Script Web App URL (HTTPS Port 443)</label>
+            <input
+              type="url"
+              placeholder="https://script.google.com/macros/s/.../exec"
+              className="input-dark"
+              value={cfgForm.email_webhook_url}
+              onChange={(e) => setCfgForm({ ...cfgForm, email_webhook_url: e.target.value })}
+            />
+          </div>
+        </div>
+
+        {/* Alternative HTTPS APIs & SMTP */}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <div>
-            <label className="mb-1 block text-[#F3DA8B]">Office / Sender Gmail</label>
-            <input className="input-dark" value={cfgForm.smtp_user} onChange={(e) => setCfgForm({ ...cfgForm, smtp_user: e.target.value })} />
-          </div>
-          <div>
             <label className="mb-1 block text-[#F3DA8B]">
-              Gmail App Password {config?.smtp_password_set ? <span className="text-emerald-300">(Saved ✓)</span> : <span className="text-amber-300">(Required)</span>}
+              Brevo API Key (Optional HTTPS) {config?.brevo_api_key_set ? <span className="text-emerald-300">(Saved ✓)</span> : ''}
             </label>
             <input
               type="password"
-              placeholder={config?.smtp_password_set ? '•••••••• (leave blank to keep)' : '16-char Google App Password'}
+              placeholder={config?.brevo_api_key_set ? '••••••••' : 'xkeysib-... (300 free/day)'}
               className="input-dark"
-              value={cfgForm.smtp_password}
-              onChange={(e) => setCfgForm({ ...cfgForm, smtp_password: e.target.value })}
+              value={cfgForm.brevo_api_key}
+              onChange={(e) => setCfgForm({ ...cfgForm, brevo_api_key: e.target.value })}
             />
           </div>
           <div>
-            <label className="mb-1 block text-[#F3DA8B]">SMTP Host &amp; Port</label>
-            <div className="flex gap-2">
-              <input className="input-dark flex-1" value={cfgForm.smtp_host} onChange={(e) => setCfgForm({ ...cfgForm, smtp_host: e.target.value })} />
-              <input type="number" className="input-dark w-20" value={cfgForm.smtp_port} onChange={(e) => setCfgForm({ ...cfgForm, smtp_port: Number(e.target.value) })} />
-            </div>
+            <label className="mb-1 block text-[#F3DA8B]">
+              Resend API Key (Optional HTTPS) {config?.resend_api_key_set ? <span className="text-emerald-300">(Saved ✓)</span> : ''}
+            </label>
+            <input
+              type="password"
+              placeholder={config?.resend_api_key_set ? '••••••••' : 're_...'}
+              className="input-dark"
+              value={cfgForm.resend_api_key}
+              onChange={(e) => setCfgForm({ ...cfgForm, resend_api_key: e.target.value })}
+            />
           </div>
           <div>
             <label className="mb-1 block text-[#F3DA8B]">Agency Alert Inbox(es)</label>
             <input className="input-dark" value={cfgForm.agency_email_recipients} onChange={(e) => setCfgForm({ ...cfgForm, agency_email_recipients: e.target.value })} />
           </div>
           <div>
+            <label className="mb-1 block text-[#F3DA8B]">Office / Sender Gmail</label>
+            <input className="input-dark" value={cfgForm.smtp_user} onChange={(e) => setCfgForm({ ...cfgForm, smtp_user: e.target.value })} />
+          </div>
+          <div>
             <label className="mb-1 block text-[#F3DA8B]">
-              Resend API Key (Optional) {config?.resend_api_key_set ? <span className="text-emerald-300">(Saved ✓)</span> : ''}
+              SMTP Host &amp; Port <span className="text-[10px] text-[#9CA3AF]">(Paid/VPS)</span>
             </label>
-            <input
-              type="password"
-              placeholder={config?.resend_api_key_set ? '••••••••' : 're_... (optional if using Gmail)'}
-              className="input-dark"
-              value={cfgForm.resend_api_key}
-              onChange={(e) => setCfgForm({ ...cfgForm, resend_api_key: e.target.value })}
-            />
+            <div className="flex gap-2">
+              <input className="input-dark min-w-0 flex-1" value={cfgForm.smtp_host} onChange={(e) => setCfgForm({ ...cfgForm, smtp_host: e.target.value })} />
+              <input type="number" className="input-dark w-24 shrink-0" value={cfgForm.smtp_port} onChange={(e) => setCfgForm({ ...cfgForm, smtp_port: Number(e.target.value) })} />
+            </div>
           </div>
           <div>
             <label className="mb-1 block text-[#F3DA8B]">
@@ -262,7 +329,7 @@ export default function AdminNotificationsPanel({
             <input
               type="email"
               placeholder="Test recipient email"
-              className="input-dark w-56 text-xs"
+              className="input-dark w-60 text-xs"
               value={testTarget}
               onChange={(e) => setTestTarget(e.target.value)}
             />

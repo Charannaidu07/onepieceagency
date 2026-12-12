@@ -5,6 +5,8 @@ from ..models.system import SystemSetting
 SECRET_SETTING_KEYS = {
     "mail.smtp_password",
     "mail.resend_api_key",
+    "mail.brevo_api_key",
+    "mail.webhook_secret",
     "wa.access_token",
 }
 
@@ -32,6 +34,10 @@ def get_runtime_messaging_config(db: Session | None = None) -> dict:
         dry_run = settings.NOTIFICATION_DRY_RUN
 
     resend_api_key = (settings.RESEND_API_KEY or overrides.get("mail.resend_api_key", "")).strip()
+    brevo_api_key = (settings.BREVO_API_KEY or overrides.get("mail.brevo_api_key", "")).strip()
+    email_webhook_url = (settings.EMAIL_WEBHOOK_URL or overrides.get("mail.webhook_url", "")).strip()
+    email_webhook_secret = (settings.EMAIL_WEBHOOK_SECRET or overrides.get("mail.webhook_secret", "")).strip()
+
     smtp_host = (settings.SMTP_HOST or overrides.get("mail.smtp_host", "")).strip()
     smtp_port_raw = str(overrides.get("mail.smtp_port", "")).strip() or str(settings.SMTP_PORT or 587)
     try:
@@ -58,6 +64,9 @@ def get_runtime_messaging_config(db: Session | None = None) -> dict:
     return {
         "dry_run": dry_run,
         "resend_api_key": resend_api_key,
+        "brevo_api_key": brevo_api_key,
+        "email_webhook_url": email_webhook_url,
+        "email_webhook_secret": email_webhook_secret,
         "smtp_host": smtp_host,
         "smtp_port": smtp_port,
         "smtp_user": smtp_user,

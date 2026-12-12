@@ -458,4 +458,32 @@ def test_admin_mail_config_and_smtp_delivery(client: TestClient):
         assert smtp_inst.login.called
         assert smtp_inst.send_message.called
 
+    # Google Apps Script / HTTPS Webhook relay sends over port 443 cleanly
+    wh_cfg = client.put(
+        "/api/v1/admin/notifications/config",
+        headers=headers,
+        json={
+            "dry_run": False,
+            "email_webhook_url": "https://script.google.com/macros/s/demo-exec/exec",
+            "smtp_user": "onepieceagency95@gmail.com",
+            "agency_email_recipients": "onepieceagency95@gmail.com",
+        },
+    )
+    assert wh_cfg.status_code == 200
+    assert wh_cfg.json()["email_provider"] == "apps_script"
+
+    with patch("app.integrations.email.mailer.httpx.post") as mock_post:
+        mock_post.return_value.status_code = 200
+        mock_post.return_value.headers = {"content-type": "application/json"}
+        mock_post.return_value.text = '{"ok": true}'
+        mock_post.return_value.json.return_value = {"ok": True, "id": "gas-1"}
+        wh_test = client.post(
+            "/api/v1/admin/notifications/test-email",
+            headers=headers,
+            json={"to_email": "onepieceagency95@gmail.com"},
+        )
+        assert wh_test.status_code == 200
+        assert wh_test.json()["status"] == "SENT"
+        assert mock_post.called
+
 

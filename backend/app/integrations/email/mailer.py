@@ -42,7 +42,8 @@ def send_email_message(
     config: dict | None = None,
 ) -> tuple[str, str, str]:
     """
-    Send email via Resend (primary) or SMTP fallback (supports port 587 STARTTLS and port 465 SSL).
+    Send email via HTTPS providers first (Google Apps Script Webhook, Resend, Brevo - works on Render free tier),
+    then fallback to SMTP (for VPS / paid Render / local).
     Returns (status, provider_message_id, detail).
     """
     cfg = config or get_runtime_messaging_config()
@@ -52,14 +53,46 @@ def send_email_message(
     if cfg["dry_run"]:
         return "DRY_RUN", "", "Notification dry-run mode is enabled"
 
-    if cfg["resend_api_key"]:
+    rendered_html = html_body or render_branded_email(subject, text_body.splitlines())
+
+    # 1. HTTPS Google Apps Script / Custom Webhook Relay (Port 443 — sends from onepieceagency95@gmail.com)
+    if cfg.get("email_webhook_url"):
+        try:
+            resp = httpx.post(
+                cfg["email_webhook_url"],
+                json={
+                    "to": to_email,
+                    "subject": subject,
+                    "text": text_body,
+                    "html": rendered_html,
+                    "secret": cfg.get("email_webhook_secret", ""),
+                },
+                follow_redirects=True,
+                timeout=18.0,
+            )
+            if 200 <= resp.status_code < 300:
+                content_type = (resp.headers.get("content-type") or "").lower()
+                if "json" in content_type:
+                    data = resp.json()
+                    if data.get("ok", True):
+                        return "SENT", str(data.get("id", "apps-script")), resp.text[:500]
+                    return "FAILED", "", str(data.get("error") or resp.text[:400])
+                if "accounts.google.com" in str(resp.url) or "<title>Google" in resp.text:
+                    return "FAILED", "", "Apps Script URL requires 'Who has access: Anyone' deployment setting."
+                return "SENT", "webhook-accepted", resp.text[:300]
+            return "FAILED", "", f"Webhook HTTP {resp.status_code}: {resp.text[:300]}"
+        except Exception as exc:
+            return "FAILED", "", str(exc)
+
+    # 2. Resend HTTPS API (Port 443)
+    if cfg.get("resend_api_key"):
         try:
             payload = {
                 "from": cfg["email_from"],
                 "to": [to_email],
                 "subject": subject,
                 "text": text_body,
-                "html": html_body or render_branded_email(subject, text_body.splitlines()),
+                "html": rendered_html,
             }
             resp = httpx.post(
                 "https://api.resend.com/emails",
@@ -73,7 +106,30 @@ def send_email_message(
         except Exception as exc:
             return "FAILED", "", str(exc)
 
-    if cfg["smtp_host"] and cfg["smtp_user"] and cfg["smtp_password"]:
+    # 3. Brevo HTTPS API (Port 443 — works with single verified Gmail sender)
+    if cfg.get("brevo_api_key"):
+        try:
+            sender_email = cfg.get("smtp_user") or "onepieceagency95@gmail.com"
+            resp = httpx.post(
+                "https://api.brevo.com/v3/smtp/email",
+                headers={"api-key": cfg["brevo_api_key"], "Content-Type": "application/json"},
+                json={
+                    "sender": {"name": "One Piece Agency", "email": sender_email},
+                    "to": [{"email": to_email}],
+                    "subject": subject,
+                    "textContent": text_body,
+                    "htmlContent": rendered_html,
+                },
+                timeout=12.0,
+            )
+            if 200 <= resp.status_code < 300:
+                return "SENT", str(resp.json().get("messageId", "brevo")), resp.text
+            return "FAILED", "", f"Brevo HTTP {resp.status_code}: {resp.text}"
+        except Exception as exc:
+            return "FAILED", "", str(exc)
+
+    # 4. Direct SMTP (works on VPS / Paid Render / Localhost; blocked on Render Free Tier)
+    if cfg.get("smtp_host") and cfg.get("smtp_user") and cfg.get("smtp_password"):
         try:
             from_header = cfg["email_from"]
             if "gmail.com" in cfg["smtp_host"].lower() and cfg["smtp_user"] and "noreply@" in from_header.lower():
@@ -85,15 +141,15 @@ def send_email_message(
             msg["To"] = to_email
             msg["Reply-To"] = cfg["smtp_user"]
             msg.set_content(text_body)
-            msg.add_alternative(html_body or render_branded_email(subject, text_body.splitlines()), subtype="html")
+            msg.add_alternative(rendered_html, subtype="html")
 
             port = int(cfg["smtp_port"] or 587)
             if port == 465:
-                with smtplib.SMTP_SSL(cfg["smtp_host"], port, timeout=15) as server:
+                with smtplib.SMTP_SSL(cfg["smtp_host"], port, timeout=12) as server:
                     server.login(cfg["smtp_user"], cfg["smtp_password"])
                     server.send_message(msg)
             else:
-                with smtplib.SMTP(cfg["smtp_host"], port, timeout=15) as server:
+                with smtplib.SMTP(cfg["smtp_host"], port, timeout=12) as server:
                     server.ehlo()
                     if cfg["smtp_use_tls"]:
                         server.starttls()
@@ -101,7 +157,15 @@ def send_email_message(
                     server.login(cfg["smtp_user"], cfg["smtp_password"])
                     server.send_message(msg)
             return "SENT", f"smtp:{cfg['smtp_user']}", f"Accepted by {cfg['smtp_host']}:{port}"
+        except OSError as exc:
+            if getattr(exc, "errno", None) == 101:
+                return (
+                    "FAILED",
+                    "",
+                    "SMTP port 587/465 is blocked by Render Free Tier ([Errno 101]). Configure Google Apps Script Relay URL or Brevo/Resend API Key above.",
+                )
+            return "FAILED", "", str(exc)
         except Exception as exc:
             return "FAILED", "", str(exc)
 
-    return "PENDING", "", "Configure Gmail SMTP App Password (onepieceagency95@gmail.com) or Resend API key in Admin > WhatsApp & Email."
+    return "PENDING", "", "Configure Google Apps Script Webhook URL, Brevo API key, or Resend API key in Admin > WhatsApp & Email."

@@ -588,10 +588,22 @@ def admin_retry_notification(notification_id: int, admin=Depends(require_admin),
 @router.get("/notifications/config")
 def admin_get_messaging_config(admin=Depends(require_admin), db: Session = Depends(get_db)):
     cfg = get_runtime_messaging_config(db)
-    email_provider = "resend" if cfg["resend_api_key"] else ("smtp" if (cfg["smtp_host"] and cfg["smtp_user"] and cfg["smtp_password"]) else "unconfigured")
+    if cfg.get("email_webhook_url"):
+        email_provider = "apps_script"
+    elif cfg.get("resend_api_key"):
+        email_provider = "resend"
+    elif cfg.get("brevo_api_key"):
+        email_provider = "brevo"
+    elif cfg.get("smtp_host") and cfg.get("smtp_user") and cfg.get("smtp_password"):
+        email_provider = "smtp"
+    else:
+        email_provider = "unconfigured"
     return {
         "dry_run": cfg["dry_run"],
         "email_provider": email_provider,
+        "email_webhook_url": cfg["email_webhook_url"],
+        "email_webhook_secret_set": bool(cfg["email_webhook_secret"]),
+        "brevo_api_key_set": bool(cfg["brevo_api_key"]),
         "smtp_host": cfg["smtp_host"] or "smtp.gmail.com",
         "smtp_port": cfg["smtp_port"],
         "smtp_user": cfg["smtp_user"] or "onepieceagency95@gmail.com",
@@ -615,6 +627,7 @@ def admin_save_messaging_config(
 ):
     kv_updates: list[tuple[str, str]] = [
         ("mail.dry_run", "true" if payload.dry_run else "false"),
+        ("mail.webhook_url", payload.email_webhook_url.strip()),
         ("mail.smtp_host", payload.smtp_host.strip()),
         ("mail.smtp_port", str(payload.smtp_port)),
         ("mail.smtp_user", payload.smtp_user.strip()),
@@ -624,6 +637,10 @@ def admin_save_messaging_config(
         ("wa.phone_number_id", payload.whatsapp_phone_number_id.strip()),
         ("wa.agency_recipients", payload.whatsapp_agency_recipients.strip()),
     ]
+    if payload.email_webhook_secret.strip() and payload.email_webhook_secret.strip() != "••••••••":
+        kv_updates.append(("mail.webhook_secret", payload.email_webhook_secret.strip()))
+    if payload.brevo_api_key.strip() and payload.brevo_api_key.strip() != "••••••••":
+        kv_updates.append(("mail.brevo_api_key", payload.brevo_api_key.strip()))
     if payload.smtp_password.strip() and payload.smtp_password.strip() != "••••••••":
         kv_updates.append(("mail.smtp_password", payload.smtp_password.strip()))
     if payload.resend_api_key.strip() and payload.resend_api_key.strip() != "••••••••":
