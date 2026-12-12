@@ -11,24 +11,28 @@ export default function MainLayout() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#08111D] text-white">
-      <header className="sticky top-0 z-40 border-b border-[#D4AF37]/20 bg-[#08111D]/92 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
+      <header className="sticky top-0 z-40 border-b border-[#D4AF37]/20 bg-[#070E18]/85 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <Link to="/" className="group flex items-center gap-3 transition">
-            <CompassEmblem className="h-10 w-10 transition-transform duration-500 group-hover:rotate-12 group-hover:scale-105" />
+            <div className="rounded-xl border border-[#D4AF37]/25 bg-[#0E1726]/80 p-1 transition group-hover:border-[#F3DA8B]/60 group-hover:shadow-[0_0_20px_-6px_rgba(212,175,55,0.5)]">
+              <CompassEmblem className="h-9 w-9 transition-transform duration-500 group-hover:rotate-12 group-hover:scale-105" />
+            </div>
             <div>
-              <div className="font-display text-base font-bold tracking-wider text-[#F2D58A] transition group-hover:text-white">ONE PIECE AGENCY</div>
+              <div className="font-display text-sm font-bold tracking-wider text-[#F3DA8B] transition group-hover:text-white sm:text-base">
+                ONE PIECE AGENCY
+              </div>
               <div className="text-[10px] tracking-[0.24em] text-[#9CA3AF]">RUN LAST WIN FIRST</div>
             </div>
           </Link>
 
-          <nav className="hidden items-center gap-6 text-sm font-medium lg:flex">
-            <NavLink to="/services" end className={({ isActive }) => `nav-link-gold ${isActive ? 'active' : ''}`}>Services</NavLink>
-            <NavLink to="/services/tickets-booking" className={({ isActive }) => `nav-link-gold ${isActive ? 'active' : ''}`}>Tickets</NavLink>
-            <NavLink to="/services/tours-and-travels" className={({ isActive }) => `nav-link-gold ${isActive ? 'active' : ''}`}>Tours</NavLink>
-            <NavLink to="/services/event-management" className={({ isActive }) => `nav-link-gold ${isActive ? 'active' : ''}`}>Events</NavLink>
-            <NavLink to="/services/logistics" className={({ isActive }) => `nav-link-gold ${isActive ? 'active' : ''}`}>Logistics</NavLink>
-            <NavLink to="/about" className={({ isActive }) => `nav-link-gold ${isActive ? 'active' : ''}`}>About</NavLink>
-            <NavLink to="/help" className={({ isActive }) => `nav-link-gold ${isActive ? 'active' : ''}`}>Help</NavLink>
+          <nav className="hidden items-center gap-1 rounded-full border border-[#D4AF37]/20 bg-[#0E1726]/80 p-1 text-xs font-semibold lg:flex">
+            <NavLink to="/services" end className={({ isActive }) => `nav-pill-link ${isActive ? 'active' : ''}`}>All Services</NavLink>
+            <NavLink to="/services/tickets-booking" className={({ isActive }) => `nav-pill-link ${isActive ? 'active' : ''}`}>Tickets</NavLink>
+            <NavLink to="/services/tours-and-travels" className={({ isActive }) => `nav-pill-link ${isActive ? 'active' : ''}`}>Tours</NavLink>
+            <NavLink to="/services/event-management" className={({ isActive }) => `nav-pill-link ${isActive ? 'active' : ''}`}>Events</NavLink>
+            <NavLink to="/services/logistics" className={({ isActive }) => `nav-pill-link ${isActive ? 'active' : ''}`}>Logistics</NavLink>
+            <NavLink to="/about" className={({ isActive }) => `nav-pill-link ${isActive ? 'active' : ''}`}>About</NavLink>
+            <NavLink to="/help" className={({ isActive }) => `nav-pill-link ${isActive ? 'active' : ''}`}>Help</NavLink>
           </nav>
 
           <div className="hidden items-center gap-2.5 lg:flex">

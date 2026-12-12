@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, CheckCircle2, Search, Sparkles } from 'lucide-react';
 import { http } from '../services/http';
 import { formatPaiseToINR } from '../utils/format';
+import { getCategoryIcon } from '../utils/categoryIcons';
 import DynamicBookingForm from '../components/DynamicBookingForm';
 import type { Category, ServiceItem, ServicePackage } from '../types';
 
@@ -45,6 +46,10 @@ export function ServicesCatalogPage({ forcedCategory }: { forcedCategory?: strin
   });
 
   const activeCategory = categories.find((c) => c.slug === activeSlug);
+  const categorySlugById: Record<number, string> = {};
+  categories.forEach((c) => {
+    categorySlugById[c.id] = c.slug;
+  });
 
   function handleFilterSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -112,41 +117,45 @@ export function ServicesCatalogPage({ forcedCategory }: { forcedCategory?: strin
         </div>
       ) : (
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {services.map((svc) => (
-            <Link
-              key={svc.id}
-              to={`/service/${svc.slug}`}
-              className="gold-card-hover group flex flex-col justify-between rounded-2xl p-6"
-            >
-              <div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="rounded-full border border-[#D4AF37]/25 bg-[#08111D] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#D4AF37]">
-                    {friendlyPolicy(svc.payment_policy)}
+          {services.map((svc) => {
+            const Icon = getCategoryIcon(categorySlugById[svc.category_id] || activeSlug);
+            return (
+              <Link
+                key={svc.id}
+                to={`/service/${svc.slug}`}
+                className="gold-card-hover group flex flex-col justify-between rounded-2xl p-6"
+              >
+                <div>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D4AF37]/25 bg-[#070E18] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#D4AF37]">
+                      <Icon className="h-3 w-3" />
+                      {friendlyPolicy(svc.payment_policy)}
+                    </span>
+                    {svc.is_demo_price && (
+                      <span className="text-[10px] font-medium text-[#9CA3AF]">Sample Estimate</span>
+                    )}
+                  </div>
+                  <h2 className="font-display mt-3 text-lg font-bold text-white transition-colors group-hover:text-[#F3DA8B]">
+                    {svc.name}
+                  </h2>
+                  <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-[#9CA3AF]">{svc.description}</p>
+                </div>
+                <div className="mt-5 flex items-center justify-between border-t border-[#D4AF37]/15 pt-4">
+                  <div className="text-sm font-bold text-[#F3DA8B]">
+                    {svc.base_price_paise > 0
+                      ? formatPaiseToINR(svc.base_price_paise)
+                      : svc.starting_price_paise > 0
+                        ? `From ${formatPaiseToINR(svc.starting_price_paise)}`
+                        : 'Custom Quote'}
+                  </div>
+                  <span className="btn-gold inline-flex items-center gap-1 px-4 py-1.5 text-xs">
+                    <span>Book / Customize</span>
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                   </span>
-                  {svc.is_demo_price && (
-                    <span className="text-[10px] font-medium text-[#9CA3AF]">Sample Estimate</span>
-                  )}
                 </div>
-                <h2 className="font-display mt-3 text-lg font-bold text-white transition-colors group-hover:text-[#F2D58A]">
-                  {svc.name}
-                </h2>
-                <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-[#9CA3AF]">{svc.description}</p>
-              </div>
-              <div className="mt-5 flex items-center justify-between border-t border-[#D4AF37]/15 pt-4">
-                <div className="text-sm font-bold text-[#F2D58A]">
-                  {svc.base_price_paise > 0
-                    ? formatPaiseToINR(svc.base_price_paise)
-                    : svc.starting_price_paise > 0
-                      ? `From ${formatPaiseToINR(svc.starting_price_paise)}`
-                      : 'Custom Quote'}
-                </div>
-                <span className="btn-gold inline-flex items-center gap-1 px-4 py-1.5 text-xs">
-                  <span>Book / Customize</span>
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                </span>
-              </div>
-            </Link>
-          ))}
+              </Link>
+            );
+          })}
         </div>
       )}
     </main>

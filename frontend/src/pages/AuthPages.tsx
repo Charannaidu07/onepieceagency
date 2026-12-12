@@ -44,8 +44,10 @@ export function LoginPage() {
 
   return (
     <main className="mx-auto max-w-md px-4 py-14">
-      <div className="gold-card rounded-2xl p-6">
-        <h1 className="font-display text-2xl font-bold text-[#F2D58A]">Sign In</h1>
+      <div className="gold-card rounded-3xl p-7">
+        <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#D4AF37]">One Piece Agency</span>
+        <h1 className="font-display mt-1 text-2xl font-bold text-[#F3DA8B]">Welcome Back</h1>
+        <p className="mt-1 text-xs text-[#9CA3AF]">Sign in to track bookings, quotations, and invoices.</p>
         {loginError && (
           <div className="mt-3 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">
             {loginError}
@@ -98,8 +100,10 @@ export function RegisterPage() {
 
   return (
     <main className="mx-auto max-w-md px-4 py-14">
-      <div className="gold-card rounded-2xl p-6">
-        <h1 className="font-display text-2xl font-bold text-[#F2D58A]">Create Customer Account</h1>
+      <div className="gold-card rounded-3xl p-7">
+        <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#D4AF37]">One Piece Agency</span>
+        <h1 className="font-display mt-1 text-2xl font-bold text-[#F3DA8B]">Create Account</h1>
+        <p className="mt-1 text-xs text-[#9CA3AF]">Register in seconds or continue with Google.</p>
         {regError && (
           <div className="mt-3 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">
             {regError}
