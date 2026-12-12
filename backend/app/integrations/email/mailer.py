@@ -2,7 +2,7 @@ from email.message import EmailMessage
 import html
 import smtplib
 import httpx
-from ...core.config import get_settings
+from ...services.messaging_config import get_runtime_messaging_config
 
 
 def render_branded_email(title: str, body_lines: list[str], cta_label: str = "", cta_url: str = "") -> str:
@@ -39,22 +39,23 @@ def send_email_message(
     subject: str,
     text_body: str,
     html_body: str | None = None,
+    config: dict | None = None,
 ) -> tuple[str, str, str]:
     """
-    Send email via Resend (primary) or SMTP fallback.
+    Send email via Resend (primary) or SMTP fallback (supports port 587 STARTTLS and port 465 SSL).
     Returns (status, provider_message_id, detail).
     """
-    settings = get_settings()
+    cfg = config or get_runtime_messaging_config()
     if not to_email:
         return "FAILED", "", "Missing recipient email"
 
-    if settings.NOTIFICATION_DRY_RUN:
-        return "DRY_RUN", "", "Notification dry-run mode enabled"
+    if cfg["dry_run"]:
+        return "DRY_RUN", "", "Notification dry-run mode is enabled"
 
-    if settings.RESEND_API_KEY:
+    if cfg["resend_api_key"]:
         try:
             payload = {
-                "from": settings.EMAIL_FROM,
+                "from": cfg["email_from"],
                 "to": [to_email],
                 "subject": subject,
                 "text": text_body,
@@ -62,9 +63,9 @@ def send_email_message(
             }
             resp = httpx.post(
                 "https://api.resend.com/emails",
-                headers={"Authorization": f"Bearer {settings.RESEND_API_KEY}", "Content-Type": "application/json"},
+                headers={"Authorization": f"Bearer {cfg['resend_api_key']}", "Content-Type": "application/json"},
                 json=payload,
-                timeout=10.0,
+                timeout=12.0,
             )
             if 200 <= resp.status_code < 300:
                 return "SENT", str(resp.json().get("id", "")), resp.text
@@ -72,21 +73,35 @@ def send_email_message(
         except Exception as exc:
             return "FAILED", "", str(exc)
 
-    if settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD:
+    if cfg["smtp_host"] and cfg["smtp_user"] and cfg["smtp_password"]:
         try:
+            from_header = cfg["email_from"]
+            if "gmail.com" in cfg["smtp_host"].lower() and cfg["smtp_user"] and "noreply@" in from_header.lower():
+                from_header = f"One Piece Agency <{cfg['smtp_user']}>"
+
             msg = EmailMessage()
             msg["Subject"] = subject
-            msg["From"] = settings.EMAIL_FROM
+            msg["From"] = from_header or cfg["smtp_user"]
             msg["To"] = to_email
+            msg["Reply-To"] = cfg["smtp_user"]
             msg.set_content(text_body)
             msg.add_alternative(html_body or render_branded_email(subject, text_body.splitlines()), subtype="html")
-            with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=12) as server:
-                if settings.SMTP_USE_TLS:
-                    server.starttls()
-                server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-                server.send_message(msg)
-            return "SENT", "smtp-accepted", "Accepted by SMTP server"
+
+            port = int(cfg["smtp_port"] or 587)
+            if port == 465:
+                with smtplib.SMTP_SSL(cfg["smtp_host"], port, timeout=15) as server:
+                    server.login(cfg["smtp_user"], cfg["smtp_password"])
+                    server.send_message(msg)
+            else:
+                with smtplib.SMTP(cfg["smtp_host"], port, timeout=15) as server:
+                    server.ehlo()
+                    if cfg["smtp_use_tls"]:
+                        server.starttls()
+                        server.ehlo()
+                    server.login(cfg["smtp_user"], cfg["smtp_password"])
+                    server.send_message(msg)
+            return "SENT", f"smtp:{cfg['smtp_user']}", f"Accepted by {cfg['smtp_host']}:{port}"
         except Exception as exc:
             return "FAILED", "", str(exc)
 
-    return "PENDING", "", "Neither RESEND_API_KEY nor SMTP credentials are configured"
+    return "PENDING", "", "Configure Gmail SMTP App Password (onepieceagency95@gmail.com) or Resend API key in Admin > WhatsApp & Email."

@@ -4,13 +4,14 @@ import { toast } from 'sonner';
 import {
   LayoutDashboard, Users, Calendar, Ticket, Compass, PartyPopper, Truck, Wrench, HeartHandshake, Camera, UtensilsCrossed,
   Layers, FileSpreadsheet, UserCog, MapPin, CreditCard, Bell, MessageSquare, Star, BarChart3, Settings, ShieldAlert,
-  X, Download, Send, CheckCircle2, Clock, IndianRupee, Search,
+  X, Download, CheckCircle2, Clock, IndianRupee, Search,
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { http, downloadAuthorizedBlob } from '../../services/http';
 import { formatIST, formatPaiseToINR } from '../../utils/format';
 import AdminCatalogManager from './AdminCatalogManager';
 import AdminEnquiriesPanel, { type EnquiryRow } from './AdminEnquiriesPanel';
+import AdminNotificationsPanel, { type NotificationRow } from './AdminNotificationsPanel';
 import type { Booking, Category } from '../../types';
 
 const SIDEBAR_GROUPS = [
@@ -77,10 +78,6 @@ export default function AdminPanelPage() {
   const [assignDate, setAssignDate] = useState('');
   const [assignSlot, setAssignSlot] = useState('09:00 AM - 11:00 AM');
   const [pnrRef, setPnrRef] = useState('');
-  const [manualChannel, setManualChannel] = useState('both');
-  const [manualEmail, setManualEmail] = useState('');
-  const [manualPhone, setManualPhone] = useState('');
-  const [manualMsg, setManualMsg] = useState('');
   const [workerForm, setWorkerForm] = useState({ name: '', phone: '', specialization: 'AC & Appliance Technician' });
 
   const { data: dash, refetch: refetchDash } = useQuery({ queryKey: ['adm-dash'], queryFn: async () => (await http.get('/admin/dashboard')).data });
@@ -90,7 +87,7 @@ export default function AdminPanelPage() {
   });
   const { data: customers = [] } = useQuery({ queryKey: ['adm-cust'], queryFn: async () => (await http.get('/admin/customers')).data });
   const { data: payments = [], refetch: refetchPayments } = useQuery({ queryKey: ['adm-pay'], queryFn: async () => (await http.get('/admin/payments')).data });
-  const { data: notifications = [], refetch: refetchNotifs } = useQuery({ queryKey: ['adm-notifs'], queryFn: async () => (await http.get('/admin/notifications')).data });
+  const { data: notifications = [], refetch: refetchNotifs } = useQuery<NotificationRow[]>({ queryKey: ['adm-notifs'], queryFn: async () => (await http.get('/admin/notifications')).data });
   const { data: workers = [], refetch: refetchWorkers } = useQuery({ queryKey: ['adm-workers'], queryFn: async () => (await http.get('/admin/workers')).data });
   const { data: categories = [] } = useQuery<Category[]>({ queryKey: ['adm-cats'], queryFn: async () => (await http.get('/categories')).data });
   const { data: areas = [] } = useQuery({ queryKey: ['adm-areas'], queryFn: async () => (await http.get('/service-areas')).data });
@@ -512,56 +509,7 @@ export default function AdminPanelPage() {
             </div>
           )}
 
-          {mod === 'notifications' && (
-            <div className="space-y-4">
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  await http.post('/admin/notifications/send', { channel: manualChannel, recipient_email: manualEmail, recipient_phone: manualPhone, message: manualMsg });
-                  toast.success('Notification queued');
-                  setManualMsg('');
-                  refetchNotifs();
-                }}
-                className="gold-card space-y-3 rounded-2xl p-5"
-              >
-                <h2 className="font-display text-lg font-bold text-[#F3DA8B]">Send Manual WhatsApp / Email</h2>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <select className="input-dark" value={manualChannel} onChange={(e) => setManualChannel(e.target.value)}>
-                    <option value="both">Email + WhatsApp</option>
-                    <option value="whatsapp">WhatsApp</option>
-                    <option value="email">Email</option>
-                  </select>
-                  <input placeholder="Email" className="input-dark" value={manualEmail} onChange={(e) => setManualEmail(e.target.value)} />
-                  <input placeholder="Phone" className="input-dark" value={manualPhone} onChange={(e) => setManualPhone(e.target.value)} />
-                </div>
-                <textarea required rows={2} placeholder="Message..." className="input-dark" value={manualMsg} onChange={(e) => setManualMsg(e.target.value)} />
-                <button type="submit" className="btn-gold inline-flex items-center gap-1.5 px-4 py-2 text-xs"><Send className="h-3.5 w-3.5" /> Send</button>
-              </form>
-
-              <div className="gold-card overflow-x-auto rounded-2xl p-4">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[#D4AF37]/20 text-[#F3DA8B]">
-                    <tr><th className="p-2.5">Event</th><th className="p-2.5">Channel</th><th className="p-2.5">Recipient</th><th className="p-2.5">Status</th><th className="p-2.5">Retry</th></tr>
-                  </thead>
-                  <tbody>
-                    {notifications.map((n: { id: number; event_type: string; channel: string; recipient: string; status: string }) => (
-                      <tr key={n.id} className="border-b border-[#D4AF37]/10 transition-colors hover:bg-[#D4AF37]/[0.05]">
-                        <td className="p-2.5">{n.event_type}</td>
-                        <td className="p-2.5 uppercase">{n.channel}</td>
-                        <td className="p-2.5">{n.recipient}</td>
-                        <td className="p-2.5">{n.status}</td>
-                        <td className="p-2.5">
-                          <button type="button" onClick={() => http.post(`/admin/notifications/${n.id}/retry`).then(() => refetchNotifs())} className="btn-outline-gold px-2.5 py-0.5 text-[11px]">
-                            Retry
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
+          {mod === 'notifications' && <AdminNotificationsPanel notifications={notifications} onRefresh={refetchNotifs} />}
 
           {mod === 'enquiries' && <AdminEnquiriesPanel enquiries={enquiries} onRefresh={refetchEnquiries} />}
 

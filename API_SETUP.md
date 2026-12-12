@@ -36,13 +36,21 @@ This document explains every external integration and environment variable requi
    - `WHATSAPP_AGENCY_RECIPIENTS=919581397831,917337475787`
 5. Until credentials are configured, set `NOTIFICATION_DRY_RUN=true`. Pending/dry-run messages are stored explicitly in `notifications` / `notification_attempts` and never falsely marked as delivered.
 
-## 4. Email Service (Resend Primary / SMTP Fallback)
-- **Resend (Recommended)**:
+## 4. Email Service (Gmail SMTP `onepieceagency95@gmail.com` / Resend)
+- **Gmail SMTP (Fastest for `onepieceagency95@gmail.com`)**:
+  1. Open [Google Account Security](https://myaccount.google.com/security) for `onepieceagency95@gmail.com` and enable **2-Step Verification**.
+  2. Create a 16-character **App Password** (under *App passwords* → Mail).
+  3. Either paste that 16-character App Password directly inside **Admin Panel (`/admin`) → WhatsApp & Email → Mail Configuration**, or set it in Render Env Vars:
+     - `SMTP_HOST=smtp.gmail.com`
+     - `SMTP_PORT=587`
+     - `SMTP_USER=onepieceagency95@gmail.com`
+     - `SMTP_PASSWORD=<16-char-app-password>`
+     - `EMAIL_FROM=One Piece Agency <onepieceagency95@gmail.com>`
+     - `AGENCY_EMAIL_RECIPIENTS=onepieceagency95@gmail.com`
+     - `NOTIFICATION_DRY_RUN=false`
+- **Resend (Optional custom domain `@onepieceagency.in`)**:
   1. Create an API key at [Resend](https://resend.com/) and verify your domain `onepieceagency.in` (SPF/DKIM DNS records).
   2. Set `RESEND_API_KEY=re_...` and `EMAIL_FROM=One Piece Agency <noreply@onepieceagency.in>`.
-- **SMTP Fallback** (used when `RESEND_API_KEY` is blank):
-  - Set `SMTP_HOST`, `SMTP_PORT` (`587`), `SMTP_USER`, `SMTP_PASSWORD`.
-- `AGENCY_EMAIL_RECIPIENTS`: comma-separated agency inbox addresses for new booking/payment alerts.
 
 ## 5. Google OAuth 2.0
 1. Open [Google Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials).

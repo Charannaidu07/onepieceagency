@@ -6,6 +6,7 @@ from ..db.session import SessionLocal
 from ..integrations.email.mailer import send_email_message
 from ..integrations.whatsapp.cloud_api import WhatsAppCloudService
 from ..models.system import Notification, NotificationAttempt
+from ..services.messaging_config import get_runtime_messaging_config
 from .celery_app import celery_app
 
 
@@ -76,7 +77,7 @@ def dispatch_event_notifications(
     notify_agency: bool = True,
     dedup_scope: str = "",
 ) -> list[Notification]:
-    settings = get_settings()
+    cfg = get_runtime_messaging_config(db)
     created: list[Notification] = []
 
     if notify_customer_email and customer_email:
@@ -112,7 +113,7 @@ def dispatch_event_notifications(
         )
 
     if notify_agency:
-        for email in settings.email_agency_list:
+        for email in cfg["agency_email_recipients"]:
             created.append(
                 enqueue_notification(
                     db,
@@ -127,7 +128,7 @@ def dispatch_event_notifications(
                     dedup_scope=dedup_scope,
                 )
             )
-        for phone in settings.whatsapp_agency_list:
+        for phone in cfg["whatsapp_agency_recipients"]:
             created.append(
                 enqueue_notification(
                     db,
@@ -154,18 +155,21 @@ def deliver_notification_task(self, notification_id: int, template_name: str = "
         if not notif:
             return "missing"
 
+        cfg = get_runtime_messaging_config(db)
         attempt_num = db.query(NotificationAttempt).filter(NotificationAttempt.notification_id == notif.id).count() + 1
         if notif.channel == "email":
             status_val, msg_id, detail = send_email_message(
                 to_email=notif.recipient,
                 subject=notif.subject,
                 text_body=notif.message,
+                config=cfg,
             )
         else:
             status_val, msg_id, detail = WhatsAppCloudService.send_message(
                 to_phone=notif.recipient,
                 body_text=notif.message,
                 template_name=template_name,
+                config=cfg,
             )
 
         notif.status = status_val
@@ -183,6 +187,14 @@ def deliver_notification_task(self, notification_id: int, template_name: str = "
         return status_val
     except Exception as exc:
         logger.error(f"Notification delivery error id={notification_id}: {exc}")
+        settings = get_settings()
+        if settings.CELERY_TASK_ALWAYS_EAGER:
+            notif = db.query(Notification).filter(Notification.id == notification_id).first()
+            if notif:
+                notif.status = "FAILED"
+                notif.error_message = str(exc)[:500]
+                db.commit()
+            return "FAILED"
         raise self.retry(exc=exc, countdown=min(300, 30 * (2 ** self.request.retries)))
     finally:
         db.close()

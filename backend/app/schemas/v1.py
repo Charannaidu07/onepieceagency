@@ -314,6 +314,25 @@ class SettingIn(BaseModel):
     is_public: bool = True
 
 
+class MessagingConfigIn(BaseModel):
+    dry_run: bool = False
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587
+    smtp_user: str = "onepieceagency95@gmail.com"
+    smtp_password: str = ""
+    smtp_use_tls: bool = True
+    email_from: str = "One Piece Agency <onepieceagency95@gmail.com>"
+    agency_email_recipients: str = "onepieceagency95@gmail.com"
+    resend_api_key: str = ""
+    whatsapp_access_token: str = ""
+    whatsapp_phone_number_id: str = ""
+    whatsapp_agency_recipients: str = "919581397831,917337475787"
+
+
+class TestEmailIn(BaseModel):
+    to_email: EmailStr | None = None
+
+
 class UserOut(BaseModel):
     id: int
     name: str

@@ -3,6 +3,7 @@ import hmac
 import re
 import httpx
 from ...core.config import get_settings
+from ...services.messaging_config import get_runtime_messaging_config
 
 
 class WhatsAppCloudService:
@@ -30,6 +31,7 @@ class WhatsAppCloudService:
         body_text: str,
         template_name: str = "",
         template_params: list[str] | None = None,
+        config: dict | None = None,
     ) -> tuple[str, str, str]:
         """
         Send via Meta WhatsApp Business Cloud API.
@@ -37,18 +39,21 @@ class WhatsAppCloudService:
         Never falsely marks dry-run/unconfigured messages as SENT.
         """
         settings = get_settings()
+        cfg = config or get_runtime_messaging_config()
         digits = cls.normalize_phone(to_phone)
         if not digits:
             return "FAILED", "", "Missing recipient phone number"
 
-        if settings.NOTIFICATION_DRY_RUN or not settings.WHATSAPP_ACCESS_TOKEN or not settings.WHATSAPP_PHONE_NUMBER_ID:
+        wa_token = cfg["whatsapp_access_token"]
+        wa_phone_id = cfg["whatsapp_phone_number_id"]
+        if cfg["dry_run"] or not wa_token or not wa_phone_id:
             return (
-                "DRY_RUN" if settings.NOTIFICATION_DRY_RUN else "PENDING",
+                "DRY_RUN" if cfg["dry_run"] else "PENDING",
                 "",
                 "Dry-run mode active or WhatsApp Cloud API credentials not configured",
             )
 
-        url = f"https://graph.facebook.com/{settings.META_GRAPH_API_VERSION}/{settings.WHATSAPP_PHONE_NUMBER_ID}/messages"
+        url = f"https://graph.facebook.com/{settings.META_GRAPH_API_VERSION}/{wa_phone_id}/messages"
         if template_name:
             payload = {
                 "messaging_product": "whatsapp",
@@ -76,7 +81,7 @@ class WhatsAppCloudService:
         try:
             resp = httpx.post(
                 url,
-                headers={"Authorization": f"Bearer {settings.WHATSAPP_ACCESS_TOKEN}", "Content-Type": "application/json"},
+                headers={"Authorization": f"Bearer {wa_token}", "Content-Type": "application/json"},
                 json=payload,
                 timeout=10.0,
             )

@@ -52,8 +52,8 @@ class Settings(BaseSettings):
     WHATSAPP_AGENCY_RECIPIENTS: str = "919581397831,917337475787"
 
     RESEND_API_KEY: str = ""
-    EMAIL_FROM: str = "One Piece Agency <noreply@onepieceagency.in>"
-    AGENCY_EMAIL_RECIPIENTS: str = "charanedamalapati2005@gmail.com"
+    EMAIL_FROM: str = "One Piece Agency <onepieceagency95@gmail.com>"
+    AGENCY_EMAIL_RECIPIENTS: str = "onepieceagency95@gmail.com"
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587
     SMTP_USER: str = ""

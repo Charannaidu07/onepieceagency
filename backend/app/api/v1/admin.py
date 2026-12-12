@@ -41,6 +41,7 @@ from ...schemas.v1 import (
     CategoryCRUDIn,
     ContactEnquiryPatchIn,
     FormFieldIn,
+    MessagingConfigIn,
     PackageCRUDIn,
     PackagePatchIn,
     QuotationCreateIn,
@@ -49,10 +50,12 @@ from ...schemas.v1 import (
     ServiceCRUDIn,
     ServicePatchIn,
     SettingIn,
+    TestEmailIn,
     VendorCRUDIn,
     WorkerCRUDIn,
 )
 from ...services.booking_engine import record_audit, transition_booking
+from ...services.messaging_config import get_runtime_messaging_config, is_secret_setting_key
 from ...tasks.notifications import deliver_notification_task, dispatch_event_notifications, enqueue_notification
 from .bookings import serialize_booking
 
@@ -579,7 +582,100 @@ def admin_retry_notification(notification_id: int, admin=Depends(require_admin),
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notification not found.")
     result = deliver_notification_task(notif.id)
     db.refresh(notif)
-    return {"id": notif.id, "status": notif.status, "result": result}
+    return {"id": notif.id, "status": notif.status, "error_message": notif.error_message, "result": result}
+
+
+@router.get("/notifications/config")
+def admin_get_messaging_config(admin=Depends(require_admin), db: Session = Depends(get_db)):
+    cfg = get_runtime_messaging_config(db)
+    email_provider = "resend" if cfg["resend_api_key"] else ("smtp" if (cfg["smtp_host"] and cfg["smtp_user"] and cfg["smtp_password"]) else "unconfigured")
+    return {
+        "dry_run": cfg["dry_run"],
+        "email_provider": email_provider,
+        "smtp_host": cfg["smtp_host"] or "smtp.gmail.com",
+        "smtp_port": cfg["smtp_port"],
+        "smtp_user": cfg["smtp_user"] or "onepieceagency95@gmail.com",
+        "smtp_password_set": bool(cfg["smtp_password"]),
+        "smtp_use_tls": cfg["smtp_use_tls"],
+        "email_from": cfg["email_from"] or "One Piece Agency <onepieceagency95@gmail.com>",
+        "agency_email_recipients": ", ".join(cfg["agency_email_recipients"]),
+        "resend_api_key_set": bool(cfg["resend_api_key"]),
+        "whatsapp_configured": bool(cfg["whatsapp_access_token"] and cfg["whatsapp_phone_number_id"]),
+        "whatsapp_phone_number_id": cfg["whatsapp_phone_number_id"],
+        "whatsapp_agency_recipients": ", ".join(cfg["whatsapp_agency_recipients"]),
+    }
+
+
+@router.put("/notifications/config")
+def admin_save_messaging_config(
+    payload: MessagingConfigIn,
+    request: Request,
+    admin=Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    kv_updates: list[tuple[str, str]] = [
+        ("mail.dry_run", "true" if payload.dry_run else "false"),
+        ("mail.smtp_host", payload.smtp_host.strip()),
+        ("mail.smtp_port", str(payload.smtp_port)),
+        ("mail.smtp_user", payload.smtp_user.strip()),
+        ("mail.smtp_use_tls", "true" if payload.smtp_use_tls else "false"),
+        ("mail.email_from", payload.email_from.strip()),
+        ("mail.agency_email_recipients", payload.agency_email_recipients.strip()),
+        ("wa.phone_number_id", payload.whatsapp_phone_number_id.strip()),
+        ("wa.agency_recipients", payload.whatsapp_agency_recipients.strip()),
+    ]
+    if payload.smtp_password.strip() and payload.smtp_password.strip() != "••••••••":
+        kv_updates.append(("mail.smtp_password", payload.smtp_password.strip()))
+    if payload.resend_api_key.strip() and payload.resend_api_key.strip() != "••••••••":
+        kv_updates.append(("mail.resend_api_key", payload.resend_api_key.strip()))
+    if payload.whatsapp_access_token.strip() and payload.whatsapp_access_token.strip() != "••••••••":
+        kv_updates.append(("wa.access_token", payload.whatsapp_access_token.strip()))
+
+    for key, val in kv_updates:
+        row = db.query(SystemSetting).filter(SystemSetting.key == key).first()
+        if row:
+            row.value = val
+            row.is_public = False
+        else:
+            db.add(SystemSetting(key=key, value=val, description="Messaging configuration", is_public=False))
+
+    record_audit(
+        db,
+        actor_user_id=admin.id,
+        action="notifications.config.update",
+        entity_type="system_settings",
+        entity_id="messaging",
+        details={"dry_run": payload.dry_run, "smtp_host": payload.smtp_host, "smtp_user": payload.smtp_user},
+        ip_address=request.client.host if request.client else "",
+    )
+    db.commit()
+    return admin_get_messaging_config(admin=admin, db=db)
+
+
+@router.post("/notifications/test-email")
+def admin_send_test_email(payload: TestEmailIn, admin=Depends(require_admin), db: Session = Depends(get_db)):
+    cfg = get_runtime_messaging_config(db)
+    target = str(payload.to_email) if payload.to_email else (cfg["agency_email_recipients"][0] if cfg["agency_email_recipients"] else "onepieceagency95@gmail.com")
+    notif = enqueue_notification(
+        db,
+        event_type="admin_test_email",
+        channel="email",
+        recipient_type="agency",
+        recipient=target,
+        subject="Test Email — One Piece Agency",
+        message=(
+            "This is a live test email from One Piece Agency (Kurnool - 518001).\n\n"
+            "If you received this, outgoing verification emails, booking updates, and help desk replies are working."
+        ),
+        dedup_scope=secrets.token_hex(6),
+    )
+    return {
+        "id": notif.id,
+        "recipient": notif.recipient,
+        "status": notif.status,
+        "provider_message_id": notif.provider_message_id,
+        "error_message": notif.error_message,
+    }
 
 
 @router.post("/notifications/send")
@@ -600,7 +696,16 @@ def admin_send_manual_notification(payload: dict, admin=Depends(require_admin), 
         created.append(enqueue_notification(db, event_type="manual_admin", channel="email", recipient_type="customer", recipient=email, subject=subject, message=message, booking_id=booking_id, user_id=user_id, dedup_scope=scope))
     if channel in ("whatsapp", "both") and phone:
         created.append(enqueue_notification(db, event_type="manual_admin", channel="whatsapp", recipient_type="customer", recipient=phone, subject="", message=message, booking_id=booking_id, user_id=user_id, dedup_scope=scope))
-    return [{"id": c.id, "channel": c.channel, "status": c.status} for c in created]
+    return [
+        {
+            "id": c.id,
+            "channel": c.channel,
+            "recipient": c.recipient,
+            "status": c.status,
+            "error_message": c.error_message,
+        }
+        for c in created
+    ]
 
 
 @router.get("/reports")
@@ -1001,18 +1106,37 @@ def admin_approve_review(review_id: int, approve: bool = True, admin=Depends(req
 
 @router.get("/settings")
 def admin_get_settings(admin=Depends(require_admin), db: Session = Depends(get_db)):
-    return db.query(SystemSetting).order_by(SystemSetting.key.asc()).all()
+    rows = db.query(SystemSetting).order_by(SystemSetting.key.asc()).all()
+    return [
+        {
+            "id": r.id,
+            "key": r.key,
+            "value": "••••••••" if (is_secret_setting_key(r.key) and r.value) else r.value,
+            "description": r.description,
+            "is_public": r.is_public,
+        }
+        for r in rows
+    ]
 
 
 @router.put("/settings")
 def admin_save_settings(items: list[SettingIn], admin=Depends(require_admin), db: Session = Depends(get_db)):
     for item in items:
+        if is_secret_setting_key(item.key) and item.value == "••••••••":
+            continue
         row = db.query(SystemSetting).filter(SystemSetting.key == item.key).first()
         if row:
             row.value = item.value
-            row.is_public = item.is_public
+            row.is_public = False if is_secret_setting_key(item.key) else item.is_public
         else:
-            db.add(SystemSetting(**item.model_dump()))
+            db.add(
+                SystemSetting(
+                    key=item.key,
+                    value=item.value,
+                    description=item.description,
+                    is_public=False if is_secret_setting_key(item.key) else item.is_public,
+                )
+            )
     record_audit(db, actor_user_id=admin.id, action="settings.update", entity_type="system_settings", entity_id="bulk")
     db.commit()
     return {"updated": len(items)}

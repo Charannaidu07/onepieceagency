@@ -45,6 +45,26 @@ services:
       - key: RAZORPAY_MODE
         value: test
       - key: NOTIFICATION_DRY_RUN
-        value: "true"
+        value: "false"
       - key: CELERY_TASK_ALWAYS_EAGER
         value: "true"
+      - key: EMAIL_FROM
+        value: "One Piece Agency <onepieceagency95@gmail.com>"
+      - key: AGENCY_EMAIL_RECIPIENTS
+        value: "onepieceagency95@gmail.com"
+      - key: SMTP_HOST
+        value: "smtp.gmail.com"
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        value: "onepieceagency95@gmail.com"
+      - key: SMTP_USE_TLS
+        value: "true"
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: WHATSAPP_ACCESS_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false

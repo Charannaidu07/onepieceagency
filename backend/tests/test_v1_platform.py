@@ -410,3 +410,52 @@ def test_admin_service_crud_help_enquiries_and_google_clock_skew(client: TestCli
         _, kwargs = mock_verify.call_args
         assert kwargs.get("clock_skew_in_seconds") == 60
 
+
+def test_admin_mail_config_and_smtp_delivery(client: TestClient):
+    admin_token = client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@onepieceagency.in", "password": "AdminStrongPass123!"},
+    ).json()["access_token"]
+    headers = {"Authorization": f"Bearer {admin_token}"}
+
+    # Save runtime Gmail SMTP config & disable dry-run
+    put_res = client.put(
+        "/api/v1/admin/notifications/config",
+        headers=headers,
+        json={
+            "dry_run": False,
+            "smtp_host": "smtp.gmail.com",
+            "smtp_port": 587,
+            "smtp_user": "onepieceagency95@gmail.com",
+            "smtp_password": "abcd efgh ijkl mnop",
+            "smtp_use_tls": True,
+            "email_from": "One Piece Agency <onepieceagency95@gmail.com>",
+            "agency_email_recipients": "onepieceagency95@gmail.com",
+        },
+    )
+    assert put_res.status_code == 200
+    assert put_res.json()["dry_run"] is False
+    assert put_res.json()["smtp_password_set"] is True
+    assert put_res.json()["email_provider"] == "smtp"
+
+    # Secret value must be masked in /admin/settings
+    settings_rows = client.get("/api/v1/admin/settings", headers=headers).json()
+    pw_row = next(r for r in settings_rows if r["key"] == "mail.smtp_password")
+    assert pw_row["value"] == "••••••••"
+    assert pw_row["is_public"] is False
+
+    # Send test email through mocked SMTP
+    with patch("app.integrations.email.mailer.smtplib.SMTP") as mock_smtp:
+        smtp_inst = mock_smtp.return_value.__enter__.return_value
+        test_res = client.post(
+            "/api/v1/admin/notifications/test-email",
+            headers=headers,
+            json={"to_email": "onepieceagency95@gmail.com"},
+        )
+        assert test_res.status_code == 200
+        assert test_res.json()["status"] == "SENT"
+        assert smtp_inst.starttls.called
+        assert smtp_inst.login.called
+        assert smtp_inst.send_message.called
+
+
