@@ -349,7 +349,7 @@ export default function AdminCatalogManager({ categories }: { categories: Catego
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {visibleServices.map((s) => (
-            <div key={s.id} className={`rounded-xl border p-4 text-xs ${s.is_active ? 'border-[#D4AF37]/25 bg-[#08111D]' : 'border-red-500/30 bg-[#08111D]/60 opacity-80'}`}>
+            <div key={s.id} className={`gold-card-hover rounded-2xl p-4 text-xs ${s.is_active ? '' : '!border-red-500/35 opacity-80'}`}>
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="flex flex-wrap items-center gap-1.5">
