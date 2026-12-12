@@ -159,7 +159,7 @@ export default function DynamicBookingForm({ service, selectedPackage }: Props) 
       return (
         <div className="flex flex-wrap gap-3 pt-1">
           {f.options.map((o) => (
-            <label key={o} className="flex cursor-pointer items-center gap-2 rounded-full border border-[#D4AF37]/30 px-3 py-1.5 text-sm">
+            <label key={o} className="pill-gold-hover flex cursor-pointer items-center gap-2 rounded-full px-3 py-1.5 text-sm">
               <input
                 type="radio"
                 name={f.field_key}
@@ -178,7 +178,7 @@ export default function DynamicBookingForm({ service, selectedPackage }: Props) 
       return (
         <div className="flex flex-wrap gap-2 pt-1">
           {f.options.map((o) => (
-            <label key={o} className="flex cursor-pointer items-center gap-2 rounded-lg border border-[#D4AF37]/30 px-3 py-1.5 text-sm">
+            <label key={o} className="pill-gold-hover flex cursor-pointer items-center gap-2 rounded-lg px-3 py-1.5 text-sm">
               <input type="checkbox" checked={selected.includes(o)} onChange={() => toggleMulti(f.field_key, o)} />
               <span>{o}</span>
             </label>
@@ -236,17 +236,17 @@ export default function DynamicBookingForm({ service, selectedPackage }: Props) 
     <form onSubmit={handleSubmit} className="gold-card space-y-4 rounded-2xl p-6">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D4AF37]/20 pb-4">
         <div>
-          <span className="text-xs font-bold uppercase tracking-widest text-[#D4AF37]">Booking Configuration</span>
+          <span className="text-xs font-bold uppercase tracking-widest text-[#D4AF37]">Easy Booking Form</span>
           <h3 className="font-display text-xl font-bold text-[#F2D58A]">{service.name}</h3>
         </div>
         {displayPrice > 0 ? (
           <div className="text-right">
-            <div className="text-xs text-[#9CA3AF]">{service.is_demo_price ? 'Demo Price' : 'Price'}</div>
+            <div className="text-xs text-[#9CA3AF]">{service.is_demo_price ? 'Sample Estimate' : 'Service Price'}</div>
             <div className="text-lg font-extrabold text-[#F2D58A]">{formatPaiseToINR(displayPrice)}</div>
           </div>
         ) : (
           <span className="rounded-full border border-[#D4AF37]/40 px-3 py-1 text-xs font-semibold text-[#F2D58A]">
-            Custom Quotation Flow
+            Custom Price Quote
           </span>
         )}
       </div>
@@ -254,25 +254,25 @@ export default function DynamicBookingForm({ service, selectedPackage }: Props) 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <div className="mb-1 flex items-center justify-between">
-            <label className="text-xs font-semibold text-[#F2D58A]">Booking Mode</label>
+            <label className="text-xs font-semibold text-[#F2D58A]">How would you like to book?</label>
             <button
               type="button"
               onClick={() => setBookingMode(bookingMode === 'customized' ? (selectedPackage ? 'package' : 'standard') : 'customized')}
-              className="text-[11px] font-semibold text-[#D4AF37] underline hover:text-[#F2D58A]"
+              className="text-[11px] font-semibold text-[#D4AF37] underline transition hover:text-white"
             >
-              {bookingMode === 'customized' ? 'Switch to Standard' : 'Customize This Service'}
+              {bookingMode === 'customized' ? 'Use Standard Booking' : 'Customize This Service'}
             </button>
           </div>
           <select className="input-dark" value={bookingMode} onChange={(e) => setBookingMode(e.target.value as typeof bookingMode)}>
             <option value="standard">Standard Booking</option>
-            <option value="package">Predefined Package</option>
-            <option value="customized">Customized Request (Quotation &amp; Approval)</option>
-            <option value="inspection">Inspection Based</option>
-            <option value="appointment">Scheduled Appointment</option>
+            <option value="package">Selected Package</option>
+            <option value="customized">Customized Request (Quote Before Paying)</option>
+            <option value="inspection">Inspection Visit First</option>
+            <option value="appointment">Scheduled Time Slot</option>
           </select>
         </div>
         <div>
-          <label className="mb-1 block text-xs font-semibold text-[#F2D58A]">Booking Title</label>
+          <label className="mb-1 block text-xs font-semibold text-[#F2D58A]">Request Title</label>
           <input className="input-dark" required value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
       </div>

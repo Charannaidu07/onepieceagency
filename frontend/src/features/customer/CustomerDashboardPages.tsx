@@ -117,15 +117,15 @@ export function CustomerDashboardPage() {
       {tab === 'overview' && (
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-3">
-            <div className="gold-card rounded-2xl p-5">
+            <div className="gold-card-hover rounded-2xl p-5">
               <div className="text-xs text-[#9CA3AF]">Total Bookings</div>
               <div className="mt-1 text-3xl font-extrabold text-[#F2D58A]">{bookings.length}</div>
             </div>
-            <div className="gold-card rounded-2xl p-5">
+            <div className="gold-card-hover rounded-2xl p-5">
               <div className="text-xs text-[#9CA3AF]">Upcoming Appointments</div>
               <div className="mt-1 text-3xl font-extrabold text-white">{upcoming.length}</div>
             </div>
-            <div className="gold-card rounded-2xl p-5">
+            <div className="gold-card-hover rounded-2xl p-5">
               <div className="text-xs text-[#9CA3AF]">Pending Payments</div>
               <div className="mt-1 text-3xl font-extrabold text-amber-300">{pendingPay.length}</div>
             </div>
@@ -158,7 +158,7 @@ export function CustomerDashboardPage() {
             <div className="gold-card rounded-2xl p-8 text-center text-sm text-[#9CA3AF]">No bookings yet.</div>
           ) : (
             bookings.map((b) => (
-              <div key={b.id} className="gold-card flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5">
+              <div key={b.id} className="gold-card-hover flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5">
                 <div>
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="rounded-full bg-[#D4AF37]/20 px-2.5 py-0.5 font-bold text-[#F2D58A]">{b.reference_code}</span>

@@ -197,10 +197,10 @@ export default function AdminPanelPage() {
         {mod === 'dashboard' && dash && (
           <>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="gold-card rounded-2xl p-4"><div className="text-xs text-[#9CA3AF]">Total Bookings</div><div className="mt-1 text-2xl font-bold text-[#F2D58A]">{dash.total_bookings}</div></div>
-              <div className="gold-card rounded-2xl p-4"><div className="text-xs text-[#9CA3AF]">Gross Collections</div><div className="mt-1 text-2xl font-bold text-white">{formatPaiseToINR(dash.gross_collections_paise)}</div></div>
-              <div className="gold-card rounded-2xl p-4"><div className="text-xs text-[#9CA3AF]">Net Collections</div><div className="mt-1 text-2xl font-bold text-emerald-300">{formatPaiseToINR(dash.net_collections_paise)}</div></div>
-              <div className="gold-card rounded-2xl p-4"><div className="text-xs text-[#9CA3AF]">Pending Requests</div><div className="mt-1 text-2xl font-bold text-amber-300">{dash.pending_requests}</div></div>
+              <div className="gold-card-hover rounded-2xl p-4"><div className="text-xs text-[#9CA3AF]">Total Bookings</div><div className="mt-1 text-2xl font-bold text-[#F2D58A]">{dash.total_bookings}</div></div>
+              <div className="gold-card-hover rounded-2xl p-4"><div className="text-xs text-[#9CA3AF]">Gross Collections</div><div className="mt-1 text-2xl font-bold text-white">{formatPaiseToINR(dash.gross_collections_paise)}</div></div>
+              <div className="gold-card-hover rounded-2xl p-4"><div className="text-xs text-[#9CA3AF]">Net Collections</div><div className="mt-1 text-2xl font-bold text-emerald-300">{formatPaiseToINR(dash.net_collections_paise)}</div></div>
+              <div className="gold-card-hover rounded-2xl p-4"><div className="text-xs text-[#9CA3AF]">Pending Requests</div><div className="mt-1 text-2xl font-bold text-amber-300">{dash.pending_requests}</div></div>
             </div>
 
             {dash.category_breakdown?.length > 0 && (

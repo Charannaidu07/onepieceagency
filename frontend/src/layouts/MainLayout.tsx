@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet } from 'react-router-dom';
 import { Menu, X, Phone, LayoutDashboard, ShieldCheck, LogOut, User } from 'lucide-react';
 import CompassEmblem from '../components/CompassEmblem';
 import FloatingWhatsApp from '../components/FloatingWhatsApp';
@@ -11,24 +11,24 @@ export default function MainLayout() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#08111D] text-white">
-      <header className="sticky top-0 z-40 border-b border-[#D4AF37]/20 bg-[#08111D]/95 backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-[#D4AF37]/20 bg-[#08111D]/92 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
-          <Link to="/" className="flex items-center gap-3">
-            <CompassEmblem className="h-10 w-10" />
+          <Link to="/" className="group flex items-center gap-3 transition">
+            <CompassEmblem className="h-10 w-10 transition-transform duration-500 group-hover:rotate-12 group-hover:scale-105" />
             <div>
-              <div className="font-display text-base font-bold tracking-wider text-[#F2D58A]">ONE PIECE AGENCY</div>
+              <div className="font-display text-base font-bold tracking-wider text-[#F2D58A] transition group-hover:text-white">ONE PIECE AGENCY</div>
               <div className="text-[10px] tracking-[0.24em] text-[#9CA3AF]">RUN LAST WIN FIRST</div>
             </div>
           </Link>
 
-          <nav className="hidden items-center gap-6 text-sm font-medium text-[#9CA3AF] lg:flex">
-            <Link to="/services" className="hover:text-[#F2D58A]">All Services</Link>
-            <Link to="/services/tickets-booking" className="hover:text-[#F2D58A]">Tickets</Link>
-            <Link to="/services/tours-and-travels" className="hover:text-[#F2D58A]">Tours</Link>
-            <Link to="/services/event-management" className="hover:text-[#F2D58A]">Events</Link>
-            <Link to="/services/logistics" className="hover:text-[#F2D58A]">Logistics</Link>
-            <Link to="/about" className="hover:text-[#F2D58A]">About</Link>
-            <Link to="/help" className="hover:text-[#F2D58A]">Help / Contact</Link>
+          <nav className="hidden items-center gap-6 text-sm font-medium lg:flex">
+            <NavLink to="/services" end className={({ isActive }) => `nav-link-gold ${isActive ? 'active' : ''}`}>Services</NavLink>
+            <NavLink to="/services/tickets-booking" className={({ isActive }) => `nav-link-gold ${isActive ? 'active' : ''}`}>Tickets</NavLink>
+            <NavLink to="/services/tours-and-travels" className={({ isActive }) => `nav-link-gold ${isActive ? 'active' : ''}`}>Tours</NavLink>
+            <NavLink to="/services/event-management" className={({ isActive }) => `nav-link-gold ${isActive ? 'active' : ''}`}>Events</NavLink>
+            <NavLink to="/services/logistics" className={({ isActive }) => `nav-link-gold ${isActive ? 'active' : ''}`}>Logistics</NavLink>
+            <NavLink to="/about" className={({ isActive }) => `nav-link-gold ${isActive ? 'active' : ''}`}>About</NavLink>
+            <NavLink to="/help" className={({ isActive }) => `nav-link-gold ${isActive ? 'active' : ''}`}>Help</NavLink>
           </nav>
 
           <div className="hidden items-center gap-2.5 lg:flex">
@@ -116,24 +116,24 @@ export default function MainLayout() {
           </div>
           <div>
             <div className="mb-2 font-semibold text-white">Popular Verticals</div>
-            <ul className="space-y-1 text-xs">
-              <li><Link to="/services/tickets-booking" className="hover:text-[#F2D58A]">Tickets Booking</Link></li>
-              <li><Link to="/services/tours-and-travels" className="hover:text-[#F2D58A]">Tours &amp; Travels</Link></li>
-              <li><Link to="/services/event-management" className="hover:text-[#F2D58A]">Event Management</Link></li>
-              <li><Link to="/services/logistics" className="hover:text-[#F2D58A]">Logistics &amp; Movers</Link></li>
-              <li><Link to="/services/home-cleaning" className="hover:text-[#F2D58A]">Home Cleaning &amp; Repairs</Link></li>
+            <ul className="space-y-1.5 text-xs">
+              <li><Link to="/services/tickets-booking" className="inline-block transition hover:translate-x-1 hover:text-[#F2D58A]">Tickets Booking</Link></li>
+              <li><Link to="/services/tours-and-travels" className="inline-block transition hover:translate-x-1 hover:text-[#F2D58A]">Tours &amp; Travels</Link></li>
+              <li><Link to="/services/event-management" className="inline-block transition hover:translate-x-1 hover:text-[#F2D58A]">Event Management</Link></li>
+              <li><Link to="/services/logistics" className="inline-block transition hover:translate-x-1 hover:text-[#F2D58A]">Logistics &amp; Movers</Link></li>
+              <li><Link to="/services/home-cleaning" className="inline-block transition hover:translate-x-1 hover:text-[#F2D58A]">Home Cleaning &amp; Repairs</Link></li>
             </ul>
           </div>
           <div>
             <div className="mb-2 font-semibold text-white">Policies &amp; Support</div>
-            <ul className="space-y-1 text-xs">
-              <li><Link to="/about" className="hover:text-[#F2D58A]">About Us</Link></li>
-              <li><Link to="/help" className="hover:text-[#F2D58A]">Help &amp; Support</Link></li>
-              <li><Link to="/faq" className="hover:text-[#F2D58A]">FAQ</Link></li>
-              <li><Link to="/privacy-policy" className="hover:text-[#F2D58A]">Privacy Policy</Link></li>
-              <li><Link to="/terms" className="hover:text-[#F2D58A]">Terms &amp; Conditions</Link></li>
-              <li><Link to="/cancellation-policy" className="hover:text-[#F2D58A]">Cancellation Policy</Link></li>
-              <li><Link to="/refund-policy" className="hover:text-[#F2D58A]">Refund Policy</Link></li>
+            <ul className="space-y-1.5 text-xs">
+              <li><Link to="/about" className="inline-block transition hover:translate-x-1 hover:text-[#F2D58A]">About Us</Link></li>
+              <li><Link to="/help" className="inline-block transition hover:translate-x-1 hover:text-[#F2D58A]">Help &amp; Support</Link></li>
+              <li><Link to="/faq" className="inline-block transition hover:translate-x-1 hover:text-[#F2D58A]">FAQ</Link></li>
+              <li><Link to="/privacy-policy" className="inline-block transition hover:translate-x-1 hover:text-[#F2D58A]">Privacy Policy</Link></li>
+              <li><Link to="/terms" className="inline-block transition hover:translate-x-1 hover:text-[#F2D58A]">Terms &amp; Conditions</Link></li>
+              <li><Link to="/cancellation-policy" className="inline-block transition hover:translate-x-1 hover:text-[#F2D58A]">Cancellation Policy</Link></li>
+              <li><Link to="/refund-policy" className="inline-block transition hover:translate-x-1 hover:text-[#F2D58A]">Refund Policy</Link></li>
             </ul>
           </div>
           <div>
