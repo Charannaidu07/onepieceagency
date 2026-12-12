@@ -157,6 +157,13 @@ def google_login(payload: GoogleOAuthIn, request: Request, response: Response, d
     )
     if oauth_row:
         user = oauth_row.user
+        if not user or user.deleted_at is not None:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is no longer available.")
+        if not user.is_active:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is disabled.")
+        if info["email_verified"] and not user.is_verified:
+            user.is_verified = True
+            db.commit()
     else:
         user = db.query(User).filter(User.email == info["email"], User.deleted_at.is_(None)).first()
         if not user:
@@ -172,8 +179,11 @@ def google_login(payload: GoogleOAuthIn, request: Request, response: Response, d
             db.add(user)
             db.flush()
             db.add(NotificationConsent(user_id=user.id, whatsapp_opted_in=True, email_opted_in=True))
-        elif info["email_verified"] and not user.is_verified:
-            user.is_verified = True
+        else:
+            if not user.is_active:
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is disabled.")
+            if info["email_verified"] and not user.is_verified:
+                user.is_verified = True
         db.add(OAuthAccount(user_id=user.id, provider="google", provider_account_id=info["sub"]))
         db.commit()
         db.refresh(user)

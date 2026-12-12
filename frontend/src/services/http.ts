@@ -27,6 +27,7 @@ export function getAccessToken(): string {
 export const http = axios.create({
   baseURL: `${API_BASE_URL}/api/v1`,
   withCredentials: true,
+  timeout: 45000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -71,7 +72,12 @@ http.interceptors.response.use(
       }
     }
     const detail = error.response?.data?.detail;
-    const message = typeof detail === 'string' ? detail : error.message || 'Request failed';
+    const message =
+      typeof detail === 'string'
+        ? detail
+        : error.code === 'ECONNABORTED' || error.message === 'Network Error'
+          ? 'Server is waking up or temporarily unreachable. Please wait a few seconds and try again.'
+          : error.message || 'Request failed';
     return Promise.reject(new Error(message));
   }
 );

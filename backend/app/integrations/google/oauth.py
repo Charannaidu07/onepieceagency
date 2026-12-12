@@ -16,13 +16,14 @@ def verify_google_token(token: str) -> dict:
             token,
             google_requests.Request(),
             settings.GOOGLE_CLIENT_ID,
+            clock_skew_in_seconds=60,
         )
         email = info.get("email")
         if not email:
             raise ValueError("Google token does not contain email")
         return {
             "sub": info["sub"],
-            "email": email.lower(),
+            "email": email.lower().strip(),
             "name": info.get("name") or email.split("@")[0],
             "email_verified": bool(info.get("email_verified", True)),
         }

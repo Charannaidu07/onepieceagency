@@ -62,6 +62,7 @@ export default function AppRoutes() {
 
         <Route path="/about" element={<AboutPage />} />
         <Route path="/contact" element={<ContactPage />} />
+        <Route path="/help" element={<ContactPage />} />
         <Route path="/faq" element={<FaqPage />} />
         <Route
           path="/privacy-policy"

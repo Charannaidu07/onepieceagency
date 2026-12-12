@@ -1,16 +1,18 @@
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
-import { MapPin, Phone } from 'lucide-react';
+import { CheckCircle2, MapPin, Phone } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 import { http } from '../services/http';
 
 const contactSchema = z.object({
   name: z.string().min(2, 'Enter your name'),
-  phone: z.string().min(10, 'Enter valid 10-digit phone'),
+  phone: z.string().min(8, 'Enter valid phone number'),
   email: z.string().email('Enter valid email'),
-  subject: z.string().min(3, 'Enter a subject'),
+  subject: z.string().min(2, 'Enter a subject'),
   message: z.string().min(5, 'Enter your message'),
 });
 
@@ -35,15 +37,33 @@ export function AboutPage() {
 }
 
 export function ContactPage() {
-  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<ContactForm>({
+  const { user } = useAuth();
+  const [submittedId, setSubmittedId] = useState<number | null>(null);
+  const { register, handleSubmit, reset, setValue, formState: { errors, isSubmitting } } = useForm<ContactForm>({
     resolver: zodResolver(contactSchema),
   });
 
+  useEffect(() => {
+    if (user) {
+      if (user.name) setValue('name', user.name);
+      if (user.phone) setValue('phone', user.phone);
+      if (user.email) setValue('email', user.email);
+    }
+  }, [user, setValue]);
+
   async function onSubmit(data: ContactForm) {
+    setSubmittedId(null);
     try {
-      await http.post('/contact', data);
-      toast.success('Enquiry received! Our Kurnool team will reach out shortly.');
-      reset();
+      const res = await http.post('/contact', data);
+      setSubmittedId(res.data?.id ?? null);
+      toast.success('Help enquiry submitted! Visible immediately to our Admin Support Desk.');
+      reset({
+        name: user?.name || '',
+        phone: user?.phone || '',
+        email: user?.email || '',
+        subject: '',
+        message: '',
+      });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to send enquiry');
     }
@@ -53,8 +73,11 @@ export function ContactPage() {
     <main className="mx-auto max-w-5xl px-4 py-14 sm:px-6">
       <div className="grid gap-8 lg:grid-cols-2">
         <div>
-          <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#D4AF37]">Support Desk</span>
-          <h1 className="font-display mt-2 text-3xl font-bold text-[#F2D58A]">Contact One Piece Agency</h1>
+          <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#D4AF37]">Help &amp; Support Desk</span>
+          <h1 className="font-display mt-2 text-3xl font-bold text-[#F2D58A]">Help &amp; Contact One Piece Agency</h1>
+          <p className="mt-2 text-sm text-[#9CA3AF]">
+            Need help with a booking, custom service request, payment, or urgent travel support? Submit the form and our admin desk reviews it right away.
+          </p>
           <div className="gold-card mt-6 space-y-3 rounded-2xl p-6 text-sm text-[#9CA3AF]">
             <div className="flex items-center gap-2 text-white"><MapPin className="h-4 w-4 text-[#D4AF37]" /> Kurnool, Andhra Pradesh — PIN 518001</div>
             <div className="flex items-center gap-2 text-white"><Phone className="h-4 w-4 text-[#D4AF37]" /> Bommana Praveen Kumar Reddy: +91 9581397831</div>
@@ -63,7 +86,15 @@ export function ContactPage() {
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="gold-card space-y-4 rounded-2xl p-6">
-          <h2 className="font-display text-xl font-bold text-[#F2D58A]">Send a Message</h2>
+          <h2 className="font-display text-xl font-bold text-[#F2D58A]">Submit Help Request / Enquiry</h2>
+          {submittedId !== null && (
+            <div className="flex items-start gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-300">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <div>
+                Ticket <strong>#HELP-{submittedId}</strong> logged with our Admin Panel! Our Kurnool team will respond via Email / Phone shortly.
+              </div>
+            </div>
+          )}
           <div>
             <input {...register('name')} placeholder="Your Name" className="input-dark" />
             {errors.name && <p className="mt-1 text-xs text-red-400">{errors.name.message}</p>}

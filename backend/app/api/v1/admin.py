@@ -39,12 +39,15 @@ from ...schemas.v1 import (
     AvailabilitySlotIn,
     BookingRescheduleIn,
     CategoryCRUDIn,
+    ContactEnquiryPatchIn,
     FormFieldIn,
     PackageCRUDIn,
+    PackagePatchIn,
     QuotationCreateIn,
     RefundCreateIn,
     ServiceAreaIn,
     ServiceCRUDIn,
+    ServicePatchIn,
     SettingIn,
     VendorCRUDIn,
     WorkerCRUDIn,
@@ -358,7 +361,7 @@ def admin_reschedule_booking(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found.")
     b.preferred_date = payload.preferred_date
     b.preferred_time_slot = payload.preferred_time_slot
-    db.add(Appointment(booking_id=b.id, appointment_date=payload.preferred_date, time_slot=payload.time_slot, status="RESCHEDULED"))
+    db.add(Appointment(booking_id=b.id, appointment_date=payload.preferred_date, time_slot=payload.preferred_time_slot, status="RESCHEDULED"))
     db.commit()
     db.refresh(b)
     return serialize_booking(b)
@@ -683,35 +686,201 @@ def admin_update_category(category_id: int, payload: CategoryCRUDIn, admin=Depen
     return {"id": row.id, "name": row.name, "is_active": row.is_active}
 
 
+@router.get("/services")
+def admin_list_services(admin=Depends(require_admin), db: Session = Depends(get_db)):
+    cats = {c.id: c.name for c in db.query(Category).all()}
+    services = db.query(Service).order_by(Service.sort_order.asc(), Service.id.asc()).all()
+    return [
+        {
+            "id": s.id,
+            "category_id": s.category_id,
+            "category_name": cats.get(s.category_id, ""),
+            "subcategory_id": s.subcategory_id,
+            "name": s.name,
+            "slug": s.slug,
+            "description": s.description,
+            "pricing_model": s.pricing_model,
+            "payment_policy": s.payment_policy,
+            "workflow_type": s.workflow_type,
+            "base_price_paise": s.base_price_paise,
+            "starting_price_paise": s.starting_price_paise,
+            "inspection_fee_paise": s.inspection_fee_paise,
+            "advance_percentage": s.advance_percentage,
+            "is_demo_price": s.is_demo_price,
+            "duration_minutes": s.duration_minutes,
+            "service_area_note": s.service_area_note,
+            "terms_and_conditions": s.terms_and_conditions,
+            "cancellation_policy": s.cancellation_policy,
+            "is_active": s.is_active,
+            "is_featured": s.is_featured,
+            "form_fields": [
+                {
+                    "id": f.id,
+                    "field_key": f.field_key,
+                    "label": f.label,
+                    "field_type": f.field_type,
+                    "placeholder": f.placeholder,
+                    "options": f.options_json,
+                    "is_required": f.is_required,
+                    "sort_order": f.sort_order,
+                }
+                for f in s.form_fields
+            ],
+            "packages": [
+                {
+                    "id": p.id,
+                    "service_id": p.service_id,
+                    "name": p.name,
+                    "slug": p.slug,
+                    "description": p.description,
+                    "destination_or_scope": p.destination_or_scope,
+                    "duration_label": p.duration_label,
+                    "days_count": p.days_count,
+                    "nights_count": p.nights_count,
+                    "price_paise": p.price_paise,
+                    "advance_percentage": p.advance_percentage,
+                    "max_group_size": p.max_group_size,
+                    "is_customizable": p.is_customizable,
+                    "is_demo_price": p.is_demo_price,
+                    "is_featured": p.is_featured,
+                    "is_active": p.is_active,
+                }
+                for p in s.packages
+            ],
+        }
+        for s in services
+    ]
+
+
 @router.post("/services", status_code=status.HTTP_201_CREATED)
-def admin_create_service(payload: ServiceCRUDIn, admin=Depends(require_admin), db: Session = Depends(get_db)):
-    row = Service(**payload.model_dump())
+def admin_create_service(payload: ServiceCRUDIn, request: Request, admin=Depends(require_admin), db: Session = Depends(get_db)):
+    if db.query(Service).filter(Service.slug == payload.slug.strip()).first():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A service with this slug already exists.")
+    if not db.query(Category).filter(Category.id == payload.category_id).first():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found.")
+    data = payload.model_dump()
+    data["slug"] = data["slug"].strip()
+    row = Service(**data)
     db.add(row)
-    record_audit(db, actor_user_id=admin.id, action="service.create", entity_type="service", entity_id=payload.slug)
+    record_audit(db, actor_user_id=admin.id, action="service.create", entity_type="service", entity_id=data["slug"], ip_address=request.client.host if request.client else "")
     db.commit()
     db.refresh(row)
-    return {"id": row.id, "name": row.name, "slug": row.slug}
+    return {"id": row.id, "name": row.name, "slug": row.slug, "is_active": row.is_active}
+
+
+@router.patch("/services/{service_id}")
+def admin_update_service(service_id: int, payload: ServicePatchIn, request: Request, admin=Depends(require_admin), db: Session = Depends(get_db)):
+    row = db.query(Service).filter(Service.id == service_id).first()
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Service not found.")
+    updates = payload.model_dump(exclude_unset=True)
+    if "slug" in updates and updates["slug"] is not None:
+        updates["slug"] = updates["slug"].strip()
+        existing = db.query(Service).filter(Service.slug == updates["slug"], Service.id != service_id).first()
+        if existing:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Slug is already used by another service.")
+    if "category_id" in updates and updates["category_id"] is not None:
+        if not db.query(Category).filter(Category.id == updates["category_id"]).first():
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found.")
+    for k, v in updates.items():
+        setattr(row, k, v)
+    record_audit(db, actor_user_id=admin.id, action="service.update", entity_type="service", entity_id=row.id, details={"fields": list(updates.keys())}, ip_address=request.client.host if request.client else "")
+    db.commit()
+    db.refresh(row)
+    return {
+        "id": row.id,
+        "name": row.name,
+        "slug": row.slug,
+        "base_price_paise": row.base_price_paise,
+        "starting_price_paise": row.starting_price_paise,
+        "payment_policy": row.payment_policy,
+        "is_active": row.is_active,
+    }
+
+
+@router.delete("/services/{service_id}")
+def admin_delete_service(service_id: int, request: Request, admin=Depends(require_admin), db: Session = Depends(get_db)):
+    row = db.query(Service).filter(Service.id == service_id).first()
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Service not found.")
+    bookings_count = db.query(Booking).filter(Booking.service_id == service_id).count()
+    reviews_count = db.query(Review).filter(Review.service_id == service_id).count()
+    if bookings_count > 0 or reviews_count > 0:
+        row.is_active = False
+        record_audit(db, actor_user_id=admin.id, action="service.deactivate", entity_type="service", entity_id=service_id, details={"bookings_count": bookings_count}, ip_address=request.client.host if request.client else "")
+        db.commit()
+        return {
+            "id": service_id,
+            "deleted": False,
+            "archived": True,
+            "detail": "Service has historical bookings and was disabled instead of permanently deleted.",
+        }
+    db.delete(row)
+    record_audit(db, actor_user_id=admin.id, action="service.delete", entity_type="service", entity_id=service_id, ip_address=request.client.host if request.client else "")
+    db.commit()
+    return {"id": service_id, "deleted": True, "archived": False}
 
 
 @router.put("/services/{service_id}/form-fields")
-def admin_replace_form_fields(service_id: int, fields: list[FormFieldIn], admin=Depends(require_admin), db: Session = Depends(get_db)):
+def admin_replace_form_fields(service_id: int, fields: list[FormFieldIn], request: Request, admin=Depends(require_admin), db: Session = Depends(get_db)):
     svc = db.query(Service).filter(Service.id == service_id).first()
     if not svc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Service not found.")
     db.query(ServiceFormField).filter(ServiceFormField.service_id == service_id).delete()
-    for f in fields:
-        db.add(ServiceFormField(service_id=service_id, **f.model_dump()))
+    for idx, f in enumerate(fields):
+        data = f.model_dump()
+        data["sort_order"] = data.get("sort_order", idx) or idx
+        db.add(ServiceFormField(service_id=service_id, **data))
+    record_audit(db, actor_user_id=admin.id, action="service.form_fields.update", entity_type="service", entity_id=service_id, details={"count": len(fields)}, ip_address=request.client.host if request.client else "")
     db.commit()
     return {"updated": len(fields)}
 
 
 @router.post("/packages", status_code=status.HTTP_201_CREATED)
 def admin_create_package(payload: PackageCRUDIn, admin=Depends(require_admin), db: Session = Depends(get_db)):
-    row = Package(**payload.model_dump())
+    if db.query(Package).filter(Package.slug == payload.slug.strip()).first():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A package with this slug already exists.")
+    if not db.query(Service).filter(Service.id == payload.service_id).first():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Service not found.")
+    data = payload.model_dump()
+    data["slug"] = data["slug"].strip()
+    row = Package(**data)
     db.add(row)
     db.commit()
     db.refresh(row)
-    return {"id": row.id, "name": row.name, "slug": row.slug, "price_paise": row.price_paise}
+    return {"id": row.id, "name": row.name, "slug": row.slug, "price_paise": row.price_paise, "is_customizable": row.is_customizable, "is_active": row.is_active}
+
+
+@router.patch("/packages/{package_id}")
+def admin_update_package(package_id: int, payload: PackagePatchIn, admin=Depends(require_admin), db: Session = Depends(get_db)):
+    row = db.query(Package).filter(Package.id == package_id).first()
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Package not found.")
+    updates = payload.model_dump(exclude_unset=True)
+    if "slug" in updates and updates["slug"] is not None:
+        updates["slug"] = updates["slug"].strip()
+        if db.query(Package).filter(Package.slug == updates["slug"], Package.id != package_id).first():
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Package slug already exists.")
+    for k, v in updates.items():
+        setattr(row, k, v)
+    db.commit()
+    db.refresh(row)
+    return {"id": row.id, "name": row.name, "price_paise": row.price_paise, "is_customizable": row.is_customizable, "is_active": row.is_active}
+
+
+@router.delete("/packages/{package_id}")
+def admin_delete_package(package_id: int, admin=Depends(require_admin), db: Session = Depends(get_db)):
+    row = db.query(Package).filter(Package.id == package_id).first()
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Package not found.")
+    used = db.query(Booking).filter(Booking.package_id == package_id).count()
+    if used > 0:
+        row.is_active = False
+        db.commit()
+        return {"id": package_id, "deleted": False, "archived": True}
+    db.delete(row)
+    db.commit()
+    return {"id": package_id, "deleted": True, "archived": False}
 
 
 @router.get("/workers")
@@ -762,7 +931,57 @@ def admin_create_slot(payload: AvailabilitySlotIn, admin=Depends(require_admin),
 
 @router.get("/enquiries")
 def admin_list_enquiries(admin=Depends(require_admin), db: Session = Depends(get_db)):
-    return db.query(ContactEnquiry).order_by(ContactEnquiry.created_at.desc()).all()
+    rows = db.query(ContactEnquiry).order_by(ContactEnquiry.created_at.desc()).all()
+    return [
+        {
+            "id": r.id,
+            "name": r.name,
+            "phone": r.phone,
+            "email": r.email,
+            "subject": r.subject,
+            "message": r.message,
+            "status": r.status,
+            "created_at": r.created_at,
+        }
+        for r in rows
+    ]
+
+
+@router.patch("/enquiries/{enquiry_id}")
+def admin_update_enquiry(
+    enquiry_id: int,
+    payload: ContactEnquiryPatchIn,
+    request: Request,
+    admin=Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    row = db.query(ContactEnquiry).filter(ContactEnquiry.id == enquiry_id).first()
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Enquiry not found.")
+    row.status = payload.status
+    if payload.reply_message.strip():
+        enqueue_notification(
+            db,
+            event_type="enquiry_reply",
+            channel="email",
+            recipient_type="customer",
+            recipient=row.email,
+            subject=f"Re: {row.subject} — One Piece Agency",
+            message=f"Hello {row.name},\n\n{payload.reply_message.strip()}\n\nRegards,\nOne Piece Agency, Kurnool",
+            dedup_scope=f"enq_reply_{row.id}_{secrets.token_hex(4)}",
+        )
+    record_audit(
+        db,
+        actor_user_id=admin.id,
+        action="enquiry.update",
+        entity_type="contact_enquiry",
+        entity_id=row.id,
+        details={"status": payload.status, "replied": bool(payload.reply_message.strip())},
+        ip_address=request.client.host if request.client else "",
+    )
+    db.commit()
+    db.refresh(row)
+    return {"id": row.id, "status": row.status}
 
 
 @router.get("/reviews")

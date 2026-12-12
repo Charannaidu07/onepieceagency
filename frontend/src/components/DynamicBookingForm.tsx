@@ -33,6 +33,9 @@ export default function DynamicBookingForm({ service, selectedPackage }: Props) 
 
   useEffect(() => {
     setTitle(selectedPackage ? selectedPackage.name : service.name);
+    if (selectedPackage) {
+      setBookingMode(selectedPackage.is_customizable ? 'customized' : 'package');
+    }
   }, [selectedPackage, service.name]);
 
   useEffect(() => {
@@ -250,7 +253,16 @@ export default function DynamicBookingForm({ service, selectedPackage }: Props) 
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block text-xs font-semibold text-[#F2D58A]">Booking Mode</label>
+          <div className="mb-1 flex items-center justify-between">
+            <label className="text-xs font-semibold text-[#F2D58A]">Booking Mode</label>
+            <button
+              type="button"
+              onClick={() => setBookingMode(bookingMode === 'customized' ? (selectedPackage ? 'package' : 'standard') : 'customized')}
+              className="text-[11px] font-semibold text-[#D4AF37] underline hover:text-[#F2D58A]"
+            >
+              {bookingMode === 'customized' ? 'Switch to Standard' : 'Customize This Service'}
+            </button>
+          </div>
           <select className="input-dark" value={bookingMode} onChange={(e) => setBookingMode(e.target.value as typeof bookingMode)}>
             <option value="standard">Standard Booking</option>
             <option value="package">Predefined Package</option>
@@ -264,6 +276,29 @@ export default function DynamicBookingForm({ service, selectedPackage }: Props) 
           <input className="input-dark" required value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
       </div>
+
+      {bookingMode === 'customized' && (
+        <div className="rounded-xl border border-[#D4AF37]/40 bg-[#D4AF37]/10 p-3.5 text-xs space-y-2">
+          <div className="font-semibold text-[#F2D58A]">Customization Mode Enabled</div>
+          <p className="text-[#9CA3AF]">
+            Tell us your custom scope, budget, or add-ons below. Our agency reviews your customized details and sends an official quotation for your approval before payment.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <input
+              placeholder="Preferred Target Budget (INR, optional)"
+              className="input-dark"
+              value={String(responses.custom_budget_inr || '')}
+              onChange={(e) => setFieldVal('custom_budget_inr', e.target.value)}
+            />
+            <input
+              placeholder="Custom Add-ons / Changes Requested"
+              className="input-dark"
+              value={String(responses.custom_addons || '')}
+              onChange={(e) => setFieldVal('custom_addons', e.target.value)}
+            />
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <div>

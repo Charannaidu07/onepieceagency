@@ -8,7 +8,9 @@ import {
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { http, downloadAuthorizedBlob } from '../../services/http';
 import { formatIST, formatPaiseToINR } from '../../utils/format';
-import type { Booking, Category, ServiceItem } from '../../types';
+import AdminCatalogManager from './AdminCatalogManager';
+import AdminEnquiriesPanel, { type EnquiryRow } from './AdminEnquiriesPanel';
+import type { Booking, Category } from '../../types';
 
 const SIDEBAR_MODULES = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -27,7 +29,7 @@ const SIDEBAR_MODULES = [
   { id: 'areas', label: 'Areas & Slots', icon: MapPin },
   { id: 'payments', label: 'Payments & Refunds', icon: CreditCard },
   { id: 'notifications', label: 'Notifications', icon: Bell },
-  { id: 'enquiries', label: 'Contact Enquiries', icon: MessageSquare },
+  { id: 'enquiries', label: 'Help & Enquiries', icon: MessageSquare },
   { id: 'reviews', label: 'Reviews', icon: Star },
   { id: 'reports', label: 'Reports & Export', icon: BarChart3 },
   { id: 'settings', label: 'Settings', icon: Settings },
@@ -61,9 +63,8 @@ export default function AdminPanelPage() {
   const { data: notifications = [], refetch: refetchNotifs } = useQuery({ queryKey: ['adm-notifs'], queryFn: async () => (await http.get('/admin/notifications')).data });
   const { data: workers = [], refetch: refetchWorkers } = useQuery({ queryKey: ['adm-workers'], queryFn: async () => (await http.get('/admin/workers')).data });
   const { data: categories = [] } = useQuery<Category[]>({ queryKey: ['adm-cats'], queryFn: async () => (await http.get('/categories')).data });
-  const { data: services = [] } = useQuery<ServiceItem[]>({ queryKey: ['adm-svcs'], queryFn: async () => (await http.get('/services')).data });
   const { data: areas = [] } = useQuery({ queryKey: ['adm-areas'], queryFn: async () => (await http.get('/service-areas')).data });
-  const { data: enquiries = [] } = useQuery({ queryKey: ['adm-enq'], queryFn: async () => (await http.get('/admin/enquiries')).data });
+  const { data: enquiries = [], refetch: refetchEnquiries } = useQuery<EnquiryRow[]>({ queryKey: ['adm-enq'], queryFn: async () => (await http.get('/admin/enquiries')).data });
   const { data: reviews = [], refetch: refetchReviews } = useQuery({ queryKey: ['adm-rev'], queryFn: async () => (await http.get('/admin/reviews')).data });
   const { data: reports } = useQuery({ queryKey: ['adm-rep'], queryFn: async () => (await http.get('/admin/reports')).data });
   const { data: settings = [], refetch: refetchSettings } = useQuery({ queryKey: ['adm-set'], queryFn: async () => (await http.get('/admin/settings')).data });
@@ -166,17 +167,25 @@ export default function AdminPanelPage() {
         <div className="flex flex-wrap gap-1 lg:flex-col">
           {SIDEBAR_MODULES.map((m) => {
             const Icon = m.icon;
+            const openEnqCount = m.id === 'enquiries' ? enquiries.filter((e) => e.status !== 'RESOLVED').length : 0;
             return (
               <button
                 key={m.id}
                 type="button"
                 onClick={() => setMod(m.id)}
-                className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium transition ${
+                className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium transition ${
                   mod === m.id ? 'bg-[#D4AF37] font-bold text-[#08111D]' : 'text-[#9CA3AF] hover:bg-white/5 hover:text-white'
                 }`}
               >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{m.label}</span>
+                <span className="flex items-center gap-2.5">
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>{m.label}</span>
+                </span>
+                {openEnqCount > 0 && (
+                  <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${mod === m.id ? 'bg-[#08111D] text-[#F2D58A]' : 'bg-red-500/20 text-red-300'}`}>
+                    {openEnqCount}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -271,19 +280,7 @@ export default function AdminPanelPage() {
           </div>
         )}
 
-        {mod === 'catalog' && (
-          <div className="gold-card rounded-2xl p-5 space-y-4">
-            <h2 className="font-display text-lg font-bold text-[#F2D58A]">Categories ({categories.length}) &amp; Services ({services.length})</h2>
-            <div className="grid gap-3 md:grid-cols-2">
-              {services.map((s) => (
-                <div key={s.id} className="rounded-xl border border-[#D4AF37]/20 bg-[#08111D] p-3 text-xs">
-                  <div className="font-semibold text-white">{s.name}</div>
-                  <div className="text-[#9CA3AF]">Policy: {s.payment_policy} • Starting: {formatPaiseToINR(s.starting_price_paise)} {s.is_demo_price ? '(Demo)' : ''}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        {mod === 'catalog' && <AdminCatalogManager categories={categories} />}
 
         {mod === 'workers' && (
           <div className="grid gap-5 lg:grid-cols-2">
@@ -405,16 +402,7 @@ export default function AdminPanelPage() {
           </div>
         )}
 
-        {mod === 'enquiries' && (
-          <div className="gold-card rounded-2xl p-5 space-y-2">
-            <h2 className="font-display text-lg font-bold text-[#F2D58A]">Contact Enquiries ({enquiries.length})</h2>
-            {enquiries.map((eq: { id: number; name: string; phone: string; subject: string; message: string }) => (
-              <div key={eq.id} className="rounded-xl border border-[#D4AF37]/20 bg-[#08111D] p-3 text-xs">
-                <strong className="text-white">{eq.subject}</strong> — {eq.name} ({eq.phone})<p className="mt-1 text-[#9CA3AF]">{eq.message}</p>
-              </div>
-            ))}
-          </div>
-        )}
+        {mod === 'enquiries' && <AdminEnquiriesPanel enquiries={enquiries} onRefresh={refetchEnquiries} />}
 
         {mod === 'reviews' && (
           <div className="gold-card rounded-2xl p-5 space-y-2">

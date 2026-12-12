@@ -28,7 +28,7 @@ export default function MainLayout() {
             <Link to="/services/event-management" className="hover:text-[#F2D58A]">Events</Link>
             <Link to="/services/logistics" className="hover:text-[#F2D58A]">Logistics</Link>
             <Link to="/about" className="hover:text-[#F2D58A]">About</Link>
-            <Link to="/contact" className="hover:text-[#F2D58A]">Contact</Link>
+            <Link to="/help" className="hover:text-[#F2D58A]">Help / Contact</Link>
           </nav>
 
           <div className="hidden items-center gap-2.5 lg:flex">
@@ -81,7 +81,7 @@ export default function MainLayout() {
               <Link to="/services/event-management" onClick={() => setMenuOpen(false)} className="text-[#9CA3AF]">Event Management</Link>
               <Link to="/services/logistics" onClick={() => setMenuOpen(false)} className="text-[#9CA3AF]">Logistics &amp; Movers</Link>
               <Link to="/faq" onClick={() => setMenuOpen(false)} className="text-[#9CA3AF]">FAQ</Link>
-              <Link to="/contact" onClick={() => setMenuOpen(false)} className="text-[#9CA3AF]">Contact Us</Link>
+              <Link to="/help" onClick={() => setMenuOpen(false)} className="text-[#9CA3AF]">Help / Contact Us</Link>
               <div className="flex gap-2 pt-2">
                 {user ? (
                   <Link
@@ -128,6 +128,7 @@ export default function MainLayout() {
             <div className="mb-2 font-semibold text-white">Policies &amp; Support</div>
             <ul className="space-y-1 text-xs">
               <li><Link to="/about" className="hover:text-[#F2D58A]">About Us</Link></li>
+              <li><Link to="/help" className="hover:text-[#F2D58A]">Help &amp; Support</Link></li>
               <li><Link to="/faq" className="hover:text-[#F2D58A]">FAQ</Link></li>
               <li><Link to="/privacy-policy" className="hover:text-[#F2D58A]">Privacy Policy</Link></li>
               <li><Link to="/terms" className="hover:text-[#F2D58A]">Terms &amp; Conditions</Link></li>

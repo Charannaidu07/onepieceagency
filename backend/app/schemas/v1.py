@@ -191,6 +191,28 @@ class ServiceCRUDIn(BaseModel):
     is_featured: bool = False
 
 
+class ServicePatchIn(BaseModel):
+    category_id: int | None = None
+    subcategory_id: int | None = None
+    name: str | None = None
+    slug: str | None = None
+    description: str | None = None
+    pricing_model: str | None = None
+    payment_policy: str | None = None
+    workflow_type: str | None = None
+    base_price_paise: int | None = Field(default=None, ge=0)
+    starting_price_paise: int | None = Field(default=None, ge=0)
+    inspection_fee_paise: int | None = Field(default=None, ge=0)
+    advance_percentage: int | None = Field(default=None, ge=0, le=100)
+    is_demo_price: bool | None = None
+    duration_minutes: int | None = None
+    service_area_note: str | None = None
+    terms_and_conditions: str | None = None
+    cancellation_policy: str | None = None
+    is_active: bool | None = None
+    is_featured: bool | None = None
+
+
 class FormFieldIn(BaseModel):
     field_key: str
     label: str
@@ -217,6 +239,28 @@ class PackageCRUDIn(BaseModel):
     is_demo_price: bool = False
     is_featured: bool = False
     is_active: bool = True
+
+
+class PackagePatchIn(BaseModel):
+    name: str | None = None
+    slug: str | None = None
+    description: str | None = None
+    destination_or_scope: str | None = None
+    duration_label: str | None = None
+    days_count: int | None = None
+    nights_count: int | None = None
+    price_paise: int | None = Field(default=None, ge=0)
+    advance_percentage: int | None = Field(default=None, ge=0, le=100)
+    max_group_size: int | None = None
+    is_customizable: bool | None = None
+    is_demo_price: bool | None = None
+    is_featured: bool | None = None
+    is_active: bool | None = None
+
+
+class ContactEnquiryPatchIn(BaseModel):
+    status: str = Field(pattern="^(OPEN|IN_PROGRESS|RESOLVED)$")
+    reply_message: str = ""
 
 
 class WorkerCRUDIn(BaseModel):

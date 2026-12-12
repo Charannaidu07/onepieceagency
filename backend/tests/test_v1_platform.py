@@ -281,3 +281,132 @@ def test_worker_conflict_prevention(client: TestClient):
         json={"worker_id": wid, "appointment_date": "2026-12-25", "time_slot": "09:00 AM - 11:00 AM"},
     )
     assert a2.status_code == 409
+
+
+def test_admin_service_crud_help_enquiries_and_google_clock_skew(client: TestClient):
+    admin_token = client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@onepieceagency.in", "password": "AdminStrongPass123!"},
+    ).json()["access_token"]
+    headers = {"Authorization": f"Bearer {admin_token}"}
+
+    cats = client.get("/api/v1/categories").json()
+    cat_id = cats[0]["id"]
+
+    # Create service
+    created = client.post(
+        "/api/v1/admin/services",
+        headers=headers,
+        json={
+            "category_id": cat_id,
+            "name": "VIP Lounge Booking",
+            "slug": "vip-lounge-booking",
+            "description": "Custom airport lounge assistance",
+            "pricing_model": "fixed",
+            "payment_policy": "full",
+            "base_price_paise": 150000,
+            "is_active": True,
+        },
+    )
+    assert created.status_code == 201
+    svc_id = created.json()["id"]
+
+    # Admin list sees created service
+    adm_svcs = client.get("/api/v1/admin/services", headers=headers)
+    assert adm_svcs.status_code == 200
+    assert any(s["id"] == svc_id for s in adm_svcs.json())
+
+    # Update service
+    patched = client.patch(
+        f"/api/v1/admin/services/{svc_id}",
+        headers=headers,
+        json={"name": "VIP Lounge Concierge", "base_price_paise": 200000, "is_active": False},
+    )
+    assert patched.status_code == 200
+    assert patched.json()["base_price_paise"] == 200000
+    assert patched.json()["is_active"] is False
+
+    # Replace custom form fields
+    ff = client.put(
+        f"/api/v1/admin/services/{svc_id}/form-fields",
+        headers=headers,
+        json=[
+            {
+                "field_key": "lounge_tier",
+                "label": "Lounge Tier",
+                "field_type": "dropdown",
+                "options_json": ["Silver", "Gold"],
+                "is_required": True,
+                "sort_order": 0,
+            }
+        ],
+    )
+    assert ff.status_code == 200
+    assert ff.json()["updated"] == 1
+
+    # Add, update & delete package
+    pkg = client.post(
+        "/api/v1/admin/packages",
+        headers=headers,
+        json={
+            "service_id": svc_id,
+            "name": "Executive Gold Pass",
+            "slug": "vip-lounge-exec-gold",
+            "price_paise": 250000,
+            "is_customizable": True,
+        },
+    )
+    assert pkg.status_code == 201
+    pkg_id = pkg.json()["id"]
+    assert client.patch(f"/api/v1/admin/packages/{pkg_id}", headers=headers, json={"is_customizable": False}).status_code == 200
+    assert client.delete(f"/api/v1/admin/packages/{pkg_id}", headers=headers).json()["deleted"] is True
+
+    # Delete unused service
+    deleted = client.delete(f"/api/v1/admin/services/{svc_id}", headers=headers)
+    assert deleted.status_code == 200
+    assert deleted.json()["deleted"] is True
+
+    # Help / Contact enquiry submission -> visible in admin -> status update
+    enq_res = client.post(
+        "/api/v1/contact",
+        json={
+            "name": "Kiran Kumar",
+            "phone": "9876501234",
+            "email": "kiran@example.com",
+            "subject": "Need Help With Bus Booking",
+            "message": "Please share sleeper coach availability from Kurnool to Hyderabad.",
+        },
+    )
+    assert enq_res.status_code == 201
+    enq_id = enq_res.json()["id"]
+
+    adm_enqs = client.get("/api/v1/admin/enquiries", headers=headers)
+    assert adm_enqs.status_code == 200
+    assert any(e["id"] == enq_id and e["status"] == "OPEN" for e in adm_enqs.json())
+
+    enq_patch = client.patch(
+        f"/api/v1/admin/enquiries/{enq_id}",
+        headers=headers,
+        json={"status": "RESOLVED", "reply_message": "Seats confirmed for 10 PM departure."},
+    )
+    assert enq_patch.status_code == 200
+    assert enq_patch.json()["status"] == "RESOLVED"
+
+    # Google OAuth verification passes clock_skew_in_seconds=60
+    os.environ["GOOGLE_CLIENT_ID"] = "test-google-client.apps.googleusercontent.com"
+    from app.core.config import get_settings
+
+    get_settings.cache_clear()
+    with patch("app.integrations.google.oauth.google_id_token.verify_oauth2_token") as mock_verify:
+        mock_verify.return_value = {
+            "sub": "google-sub-clock-test",
+            "email": "googleuser@example.com",
+            "name": "Google User",
+            "email_verified": True,
+        }
+        g_res = client.post("/api/v1/auth/google", json={"id_token": "dummy-jwt-token"})
+        assert g_res.status_code == 200
+        assert g_res.json()["user"]["email"] == "googleuser@example.com"
+        _, kwargs = mock_verify.call_args
+        assert kwargs.get("clock_skew_in_seconds") == 60
+
